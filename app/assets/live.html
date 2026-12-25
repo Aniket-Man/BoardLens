@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>ChessVision</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;font:12px system-ui;color:#f4f3fb;user-select:none;color-scheme:dark}main{height:100vh;height:100dvh;background:radial-gradient(ellipse 75% 125px at 12% 0,#43365f,transparent),radial-gradient(ellipse 60% 108px at 94% 0,#203737,transparent),#171c28;border:1px solid #57536e;border-radius:20px;overflow:hidden;display:flex;flex-direction:column}
+header,.row,article,#mini{display:flex;align-items:center;gap:6px}header{padding:6px 9px;border-bottom:1px solid #414959;touch-action:none}img{width:32px;border-radius:11px}strong{font-size:19px;letter-spacing:-.7px}em{font-style:normal;color:#bf98fa}button,input,textarea{font:600 12px system-ui;color:inherit;background:#242a36;border:1px solid #414959;border-radius:8px;min-height:36px;padding:5px;min-width:0;touch-action:manipulation}button:active,.on{background:#6b47a2;border-color:#bf98fa}header button,#mini button{border:0;background:#171c28b0;font-size:17px;min-width:34px}.fill,.row>button,.row>label{flex:1}section{overflow:auto;flex:1;padding:10px;scrollbar-width:none}article,.card{background:#242a36;padding:10px;border-radius:12px;margin:7px 0}small,label,.label{display:block;color:#c0bfd1;font-size:11px}.outline{border-color:#be97fa}#note{padding:5px 2px;font-size:10.5px;color:#c0bfd1}.rec{border:1px solid #936ad3;background:#292438}.practice,.teal{border:1px solid #356064;background:#1c3036;color:#73efbc}.primary,mark{background:#73efbc;color:#101c20;border:0;border-radius:7px}mark{padding:4px 9px;font:bold 16px system-ui}h1{margin:3px 0;font-size:32px}#king{font-size:25px}#turn{font-size:13px}#side button{font-size:11px;min-height:32px}#settings{margin:10px 0 5px}#mode{width:100%;display:flex;align-items:center;justify-content:space-between;padding:7px 12px;margin:6px 0;font-size:14px}input,textarea{width:100%;margin-top:3px;padding:7px;user-select:text}#foot{margin-top:9px}#foot button{font-size:11px}#sheet{position:absolute;inset:0;overflow:auto;padding:12px;background:#171c28;border-radius:18px}#choices button{width:100%;margin:4px 0;min-height:42px;text-align:left;padding:8px}#mini{padding:5px;touch-action:none;height:100%;gap:4px}#mini b{font-size:15px}#mini mark{font-size:12px}#bubble{width:100%;height:100%;border-radius:50%;touch-action:none}body.tiny main{border-radius:50%}[hidden]{display:none!important}#msg{color:#73efbc}#tag{font-size:10px}
+</style><link rel="stylesheet" href="./compact.css"><link rel="stylesheet" href="./rail.css"><link rel="stylesheet" href="./layout.css">
+<main><nav id="rail" aria-label="Side rail">
+<button id="who" aria-label="Correct side to move" data-side="?">?</button>
+<button id="ask" aria-label="Enable hints">Off</button>
+<button id="mp" aria-label="Pause tracking">Ⅱ</button>
+
+<button id="open" aria-label="Quick controls">•••</button>
+<button id="fold" aria-label="Minimize to knight">−</button>
+<button id="engine" aria-label="Engine">♞</button><button id="visibility" aria-label="Arrows">↗</button><button id="locate" aria-label="Find board">⌖</button><button id="quit" aria-label="Stop">×</button></nav><header id="head" hidden><img src="logo.png"><strong class="fill">Controls</strong><button id="pin" aria-label="Pin">◇</button><button id="min" aria-label="Return to side rail">‹</button><button id="exit" aria-label="Stop overlay">×</button></header>
+<section id="full" hidden><div class="row" style="margin-bottom:5px"><button id="silent">Continuous</button><button id="hint" class="primary" hidden>Hint</button><button id="pause">Pause</button></div>
+<div class="row"><button id="hintPrefs">Hint settings</button><button id="history">History</button></div>
+<div class="row"><button class="outline" id="find">Find board</button><button id="select">Mark board</button></div>
+<div class="row"><div class="fill" id="note">Looking for board…</div><button id="offline" class="teal" style="flex:none;font-size:10px;min-height:26px">Offline Board</button></div>
+<article id="side"><span id="king">♔</span><div class="fill"><small>To move</small><b id="turn">Waiting</b></div><button id="w">White</button><button id="b">Black</button></article>
+<div class="card rec"><span class="label"><em>✦</em>　Analysis</span><div class="row"><h1 class="fill" id="move">—</h1><mark id="score">—</mark></div><div class="row"><small id="caption" class="fill">Waiting for position</small><small id="time"></small></div></div>
+<div class="row" id="settings"><b class="fill">Analyse turns</b><em id="tag"></em></div>
+<div class="row" id="sides"><button data-s="w">White</button><button data-s="b">Black</button><button data-s="both">Both</button></div>
+<button id="mode"><span id="name"></span>⌄</button>
+<div class="row"><label>White Elo<input id="white" type="number" min=400 max=2800></label><label>Black Elo<input id="black" type="number" min=400 max=2800></label></div>
+<div class="row" id="foot"><button id="pgn">Open PGN</button><button id="arrows">Arrows On</button><button id="compare">Compare</button></div>
+<div class="row" style="margin-top:7px"><button id="copy">Copy FEN</button><button id="more">More settings</button></div>
+<div class="card practice"><b>Practice Auto Play</b><small style="margin:4px 0 8px">Offline board · No taps in other apps</small><div class="row"><button id="setup" class="primary" style="flex:2">Set Up Auto Play</button></div></div>
+</section>
+<div hidden><span id="ms"></span><span id="mm"></span><span id="me"></span></div><img hidden src="logo.png" id="bubble" role="button" aria-label="Restore side rail">
+<div id="edge" role="button" aria-label="Restore side rail" hidden></div><div id="sheet" hidden><div class="row"><strong id="title" class="fill"></strong><button id="back">Done</button></div><p id="msg"></p><div id="choices"></div></div>
+</main><script type="module" src="./live.mjs"></script></html>

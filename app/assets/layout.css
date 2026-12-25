@@ -1,0 +1,34 @@
+.option{display:flex;align-items:center;gap:4px;min-height:52px;border-bottom:1px solid #343d50;color:#eef3fa;font-size:13px}
+.option span{flex:1;min-width:0;overflow-wrap:anywhere}
+.option button,#choices .option button{min-width:44px!important;min-height:44px!important;width:auto;margin:0;text-align:center;padding:6px;background:#283245;border:1px solid #3b465a;font-size:14px}
+.option button:disabled{opacity:.28}
+.option select{width:52%;margin:0;font-size:13px;background:#212b3e;padding:8px;color:white;border-radius:10px;min-height:44px}
+.option button[aria-pressed=true],#choices .option button[aria-pressed=true]{background:#23453e;color:#83f6c7}
+#rail{overflow:auto;scrollbar-width:none;touch-action:none;--size:44px}
+#rail button{width:var(--size);height:var(--size);min-width:var(--size);flex-shrink:0;position:relative}
+#rail.horizontal{flex-direction:row}
+#rail.captions button{display:flex;flex-direction:column;font-size:15px;gap:0}
+#rail.captions button:after{content:attr(data-name);font:500 9px system-ui}
+#rail.captions #who:before{display:none}
+#rail #ask.busy{animation:breathe .85s infinite alternate}
+@keyframes breathe{to{opacity:.55}}
+@property --elapsed{syntax:'<angle>';initial-value:0deg;inherits:false}
+#rail #ask.shown{background:linear-gradient(#ffdc85,#ffdc85) padding-box,conic-gradient(#474036 var(--elapsed),#fffbe0 0) border-box;border:3px solid transparent;animation:countdown var(--secs) linear forwards}
+@keyframes countdown{to{--elapsed:360deg}}
+#bubble{border:3px solid var(--signal)!important}
+#rail #open{box-shadow:inset 0 0 0 2px var(--signal)}
+#rail button:active,button:active{transform:scale(.95)}
+#groups{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:0 0 9px}
+#groups button{color:#c3cfe4;font-size:12px}
+#groups .selected{color:#8ef7cf;background:#1b3836;border-color:#43776a}
+#full{scrollbar-width:none}
+#full .rec{overflow-wrap:anywhere}
+#full [data-page]{animation:appear .14s ease-out}
+@keyframes appear{from{opacity:.2;transform:translateY(3px)}}
+#choices p{color:#bbc6d9;font-size:12px}
+#rail #who{border:1px solid #47586b}
+#rail #ask.ready{font-weight:700}
+#full .row{flex-wrap:wrap}
+#full .row button{flex-basis:60px}
+#rail #ask{min-width:var(--size)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}

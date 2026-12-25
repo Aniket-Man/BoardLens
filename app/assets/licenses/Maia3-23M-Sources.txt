@@ -1,0 +1,13 @@
+ChessVision Offline Maia 23M Beta includes a policy-only ONNX export of the
+University of Toronto CSSLab Maia-3 23M checkpoint, distributed under AGPL-3.0.
+
+Official project source: https://github.com/CSSLab/maia3
+Corresponding original checkpoint:
+https://huggingface.co/UofTCSSLab/Maia3-23M/blob/main/maia3-23m.pt
+Original checkpoint SHA-256:
+bce6cd1af5f0399ac7eed33fabb7a6a2ef6193662c2740f262bf93af7bfb3569
+This ONNX SHA-256:
+31ebee984873d4abc0b6d8ec3c859afb5e15b4f2adef7de8a1281f029855cbe9
+
+The accompanying benchmark and source archive includes the exact upstream
+source used, export.py, and this project's integration and setup scripts.

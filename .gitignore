@@ -1,0 +1,14 @@
+*.apk
+*.idsig
+*.onnx
+*.keystore
+*.jks
+*.pem
+*.key
+out/
+test-classes/
+third_party/ort-desktop.jar
+*.log
+__pycache__/
+
+third_party/ort.aar

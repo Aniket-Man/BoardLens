@@ -1,0 +1,40 @@
+import {Chess} from './lib/chess.mjs';
+export const code=m=>m.from+m.to+(m.promotion||'');
+const lines={'e4':'B00 King’s Pawn','d4':'A40 Queen’s Pawn','c4':'A10 English','Nf3':'A04 Réti','e4 e5':'C20 Open Game','e4 c5':'B20 Sicilian','e4 e6':'C00 French','e4 c6':'B10 Caro-Kann','e4 d5':'B01 Scandinavian','e4 Nf6':'B02 Alekhine','e4 e5 Nf3 Nc6 Bc4':'C50 Italian','e4 e5 Nf3 Nc6 Bb5':'C60 Ruy Lopez','e4 e5 Nf3 Nf6':'C42 Petrov','d4 Nf6':'A45 Indian','d4 d5':'D00 Closed Game','d4 d5 c4':'D06 Queen’s Gambit','d4 d5 c4 e6':'D30 Queen’s Gambit Declined','d4 d5 c4 c6':'D10 Slav','d4 d5 c4 dxc4':'D20 Queen’s Gambit Accepted'};
+export function opening(line){return Object.entries(lines).filter(([k])=>(line+' ').startsWith(k+' ')).sort((a,b)=>b[0].length-a[0].length)[0]?.[1]||'Unclassified'}
+export function snapshot(moves,i){
+ const fen=moves[i].before,g=new Chess(fen);
+ return {fen,turn:g.turn(),inCheck:g.isCheck(),elo:[1500,1500],history:moves.slice(Math.max(0,i-7),i+1).map(m=>m.before),legal:g.moves({verbose:true}).map(code)}
+}
+export function play(g,u){return g.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]})}
+export function variation(fen,pv){
+ const g=new Chess(fen),out=[];
+ for(const u of pv.slice(0,6)){try{out.push(play(g,u).san)}catch{break}}
+ return out.join(' ')
+}
+const points=x=>1/(1+Math.exp(-x/220));
+export const grade=x=>x>=.2?'Blunder ??':x>=.1?'Mistake ?':x>=.05?'Inaccuracy ?!':x>=.02?'Good':x>0?'Excellent':'Best';
+export const fmt=x=>Math.abs(x)>95000?(x<0?'−':'')+'M'+(100000-Math.abs(x)):(x>0?'+':'')+(x/100).toFixed(2);
+export async function evaluate(engine,moves,i,level){
+ const m=moves[i],s=snapshot(moves,i),u=code(m),sign=m.color==='w'?1:-1;
+ const search=async roots=>{const v=await engine.stockfish(s,roots);if(!Number.isFinite(v.score))throw Error('Missing score');return v};
+ engine.fish.depth=[13,17,22][level];engine.fish.ms=[240,850,2400][level];
+ let best=await search([]),played=best.move===u?best:await search([u]),verified=false;
+ if(points(best.score)-points(played.score)>=.05){
+  engine.fish.depth+=3;engine.fish.ms+=800;
+  const deep=await search([]);verified=deep.move===best.move&&deep.depth>=12;best=deep;played=best.move===u?best:await search([u])
+ }
+ const other=s.legal.filter(x=>x!==best.move),second=other.length?await search(other):null;
+ const loss=Math.max(0,points(best.score)-points(played.score)),gap=second?points(best.score)-points(second.score):0;
+ let label=grade(loss);
+ const prefix=moves.slice(0,i+1).map(m=>m.san).join(' ');
+ if(!second)label='Forced';
+ else if(lines[prefix]&&loss<.05)label='Book';
+ else if(u===best.move&&gap>.12&&best.score>=-60){
+ const g=new Chess(m.after),values={p:1,n:3,b:3,r:5,q:9,k:0};
+ const sac=values[m.piece]-(values[m.captured]||0)>=3&&g.moves({verbose:true}).some(x=>x.to===m.to&&x.captured&&values[x.piece]<values[m.piece]);
+ label=sac&&best.depth>=12?'Brilliant !!':'Great !'
+ }else if(loss>=.1&&best.score>160&&played.score<=20&&loss<.2)label='Miss ×';
+ const san=variation(s.fen,[best.move]),theme=best.score>95000?'Forced mate':s.inCheck?'Escape check':san.includes('x')?'Capture':san.includes('+')?'Check':best.score<0?'Defence':'Improvement';
+ return {loss,label,theme,level,side:m.color,before:best.score*sign,after:played.score*sign,cp:Math.max(0,best.score-played.score),depth:best.depth,best:best.move,san,pv:variation(s.fen,best.pv),reply:variation(s.fen,played.pv),second:second&&variation(s.fen,second.pv),puzzle:verified&&loss>=.1&&gap>.045&&second?.depth>=10&&best.score>-250,phase:i<16?'Opening':m.before.split(' ')[0].replace(/[^qrnbQRNB]/g,'').length<=5?'Endgame':'Middlegame'}
+}

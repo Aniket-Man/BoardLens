@@ -1,0 +1,55 @@
+@import url('./layout.css');
+:root{--base:#101520;--panel:#1b2231;--edge:#2f3a50;--mute:#acb9cf;--acid:#79edc0;--text:#f1f4fc}
+main{display:block!important;max-width:610px!important;padding:18px 16px 104px!important}
+[hidden]{display:none!important}
+header .crest{background:transparent}
+header h1{font-size:22px}
+header small{letter-spacing:.14em;font-size:10px}
+header .chip{background:#172f30;color:#92edc7;border-color:#2b514b}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;background:#141b29;border-top:1px solid var(--edge);padding:7px 4px calc(7px + env(safe-area-inset-bottom));z-index:5}
+nav button{width:20%;max-width:120px;background:transparent;border:0;color:var(--mute);font-size:11px;padding:6px 0;display:grid;justify-items:center;gap:4px;min-height:52px}
+nav svg{height:21px;width:21px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+nav .current{background:#1c3437;color:var(--acid)}
+.hero{border-radius:22px;padding:22px 18px;background:radial-gradient(ellipse at top right,#294c48,transparent 67%),#1c2434;border:1px solid #355355;margin-bottom:14px}
+.hero h2{font-size:28px;line-height:1.08;margin:12px 0;letter-spacing:-1px}
+.hero p,.sub{color:var(--mute);font-size:13px;line-height:1.5}
+.hero button{width:100%;font-size:15px;min-height:50px;border-radius:14px;margin-top:6px}
+.hero .primary{background:#73efbc}
+.homePair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.homePair button,.game{background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:15px;text-align:left;font-size:14px}
+.homePair b{display:block;color:var(--acid);font-size:23px;margin-bottom:10px}
+.homePair button+button b{color:#be9bff}
+.game{width:100%;display:flex;gap:14px;align-items:center;margin:8px 0;padding:11px}
+.game div:not(.miniBoard){flex:1;min-width:0}
+.game span{display:block;margin-top:4px;font-size:12px;color:var(--mute);font-weight:450;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.game i{font-size:22px;color:var(--acid)}
+.miniBoard{display:grid;grid-template-columns:repeat(8,1fr);width:78px;aspect-ratio:1;overflow:hidden;border-radius:7px;position:relative}
+.miniBoard div{position:relative;background:#dee8db}
+.miniBoard .dark{background:#698f86}
+.miniBoard .piece{display:block;margin:0}
+.miniBoard.big{width:100%;max-width:360px;margin:12px auto}
+.miniBoard .last{background:#c3c461}
+.hTitle{display:flex;justify-content:space-between;align-items:center;margin:19px 0 9px}
+.hTitle button{background:none;border:0;color:var(--acid)}
+#lesson{background:#171e30;border:1px solid #484065;color:var(--text);width:min(90%,380px);border-radius:22px;padding:22px}
+#lesson h2{margin:16px 0;font-size:24px}
+#lesson button,#reviewPane button,#preferences button{min-height:44px}
+#lesson .buttons{justify-content:space-between}
+#reviewPane .buttons{margin:10px 0}
+#reviewPane .buttons button{flex:1}
+#evalList button{margin:3px 0;width:100%;display:flex;justify-content:space-between;border-color:var(--edge);background:#242c3c}
+#evalList button.seen{border-color:var(--acid)}
+#evalList .bad{color:#ff998b}
+#preferences .option{gap:6px}
+#preferences select{margin:0;width:52%}
+.panel,.board-card{margin-bottom:14px!important}
+.tools{display:flex;align-items:center;gap:7px;margin:10px 0;flex-wrap:wrap}
+.tools>*{width:auto;flex:1 1 auto;min-height:44px;margin:0}
+.tools strong{display:flex;align-items:center;justify-content:center;color:var(--acid)}
+.coach:not(:empty){background:#1c2736;padding:14px;border-radius:16px;font-size:14px;line-height:1.6}
+.coach strong{color:var(--acid)}
+.graph:not(:empty){display:flex;height:68px;overflow:hidden;border-radius:9px;margin:12px 0}
+#reviewPane .graph button{padding:0;min-width:0;flex:1;border:0;border-radius:0;background:linear-gradient(to top,#91e8ca var(--p),#384562 var(--p))}
+#games textarea,#reviewPane textarea,#games input{width:100%;margin:8px 0;background:#20293c;color:white;border:1px solid var(--edge);border-radius:12px;padding:12px}
+#games textarea,#reviewPane textarea{height:150px}
+.meter{background:linear-gradient(to right,#edf6f3 var(--adv),#465572 var(--adv));height:9px;border-radius:8px}

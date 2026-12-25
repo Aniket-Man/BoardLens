@@ -1,0 +1,71 @@
+package com.chessvision.mobile;
+
+import android.app.Activity;
+import android.content.*;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.*;
+import android.hardware.display.*;
+import android.media.projection.MediaProjectionManager;
+import android.provider.Settings;
+import android.webkit.WebView;
+import android.view.WindowInsets;
+import android.widget.FrameLayout;
+import android.widget.Toast;
+
+public class MainActivity extends Activity {
+    private OfflineRuntime web;
+    private boolean requesting;
+    @Override public void onCreate(Bundle b){
+        super.onCreate(b);
+        FrameLayout root=new FrameLayout(this);
+        root.setBackgroundColor(Color.rgb(16,22,16));
+        WebView view=new WebView(this);view.setBackgroundColor(Color.rgb(16,22,16));
+        root.addView(view,new FrameLayout.LayoutParams(-1,-1));
+        if(Build.VERSION.SDK_INT>=30){
+            getWindow().setDecorFitsSystemWindows(false);
+            root.setOnApplyWindowInsetsListener((v,insets)->{
+                var x=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+                v.setPadding(x.left,x.top,x.right,x.bottom);return insets;
+            });
+        }
+        setContentView(root);root.requestApplyInsets();
+        web=new OfflineRuntime(this,view,"index.html",new OfflineRuntime.Ui(){
+            @Override public void overlay(String raw){if(getIntent().hasExtra("setup"))web.run("window.practice?.("+org.json.JSONObject.quote(getIntent().getStringExtra("setup"))+")");}
+            @Override public void startCapture(){requestProjection();}
+        });
+    }
+    @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);if(web!=null&&i.hasExtra("setup"))web.run("window.practice?.("+org.json.JSONObject.quote(i.getStringExtra("setup"))+")");}
+    private void requestProjection(){
+        if(requesting)return;
+        if(!Settings.canDrawOverlays(this)){
+            try{
+                startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));
+                Toast.makeText(this,"Allow display over other apps, then tap Live Overlay again.",Toast.LENGTH_LONG).show();
+            }catch(ActivityNotFoundException e){Toast.makeText(this,"This device does not offer floating windows.",Toast.LENGTH_LONG).show();}
+            return;
+        }
+        requesting=true;
+        try{
+            MediaProjectionManager mgr=getSystemService(MediaProjectionManager.class);
+            startActivityForResult(mgr.createScreenCaptureIntent(),395);
+        }catch(RuntimeException e){
+            requesting=false;Toast.makeText(this,"Screen sharing isn't available.",Toast.LENGTH_LONG).show();
+        }
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request!=395)return;
+        requesting=false;
+        if(result!=RESULT_OK||data==null)return;
+        stopService(new Intent(this,LiveOverlayService.class));
+        try{
+            startForegroundService(new Intent(this,LiveOverlayService.class).putExtra("consent",data).putExtra("result",result));
+        }catch(RuntimeException e){
+            android.util.Log.e("ChessVision","Android rejected starting the overlay service",e);
+            Toast.makeText(this,"Live Overlay: keep ChessVision open and start a new screen-sharing session.",Toast.LENGTH_LONG).show();
+        }
+    }
+    @Override protected void onPause(){if(web!=null)web.run("window.chessVisionPause?.()");super.onPause();}
+    @Override protected void onDestroy(){if(web!=null)web.close();super.onDestroy();}
+}

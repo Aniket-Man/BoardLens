@@ -1,0 +1,16 @@
+header{padding:3px 6px;gap:3px}header img{width:26px}header strong{font-size:16px}
+header button,#mini button{min-width:27px;min-height:29px;font-size:15px;padding:1px}
+main{border-radius:15px}section{padding:7px;overflow-x:hidden}
+button,input{font-size:11px;min-height:32px;padding:3px}
+.row,article{gap:4px}#msg{overflow-wrap:anywhere;white-space:pre-wrap}
+article,.card{margin:5px 0;padding:7px 8px;border-radius:9px}
+#king{font-size:18px}#side button{min-height:28px}#turn{font-size:12px}
+h1{font-size:23px;margin:0}#mode{font-size:12px;padding:4px 8px}
+#note{padding:3px 0}#settings{margin:6px 0}#foot button{font-size:10px}
+#mini{padding:2px 4px;gap:3px}#mini img{width:23px}#mini b{font-size:12px}#mini mark{padding:3px;font-size:10px}#ms{font-size:10px}#mini mark{font-size:9px;padding:2px}#mini b{min-width:0;overflow:hidden}#mini button{min-width:24px}#close{display:none}
+#bubble{border:2px solid #73efbc}body.tiny main{padding:5px;background:transparent;border:0}
+#edge{height:100%;width:8px;border-radius:5px;background:#73efbc;touch-action:none}
+body:has(#edge:not([hidden])) main{border:0;background:transparent}
+#choices button{font-size:12px}#sheet{padding:9px}
+#sheet strong{font-size:16px}#hint{flex:0 0 44px}#hint[hidden]{display:none!important}
+#sheet textarea{font-size:12px}#caption{font-size:10px}

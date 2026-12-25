@@ -1,0 +1,4 @@
+31ebee984873d4abc0b6d8ec3c859afb5e15b4f2adef7de8a1281f029855cbe9  app/assets/models/maia3-23m.onnx
+4997e603152e6a78eeaf57ed50b0ec44e2262145b9a3bdb256c22e3888cc9dea  app/assets/models/scratch-policy-v2.onnx
+70fd69526f0bfe3751cbe25c5ab9d180f4c193f145792237d8b05f6fe32b0410  app/assets/models/board.onnx
+54bda11bc27428da63a9cb59605711a1575e24a325b46764cdad9786ed6d294e  app/assets/models/locator.onnx

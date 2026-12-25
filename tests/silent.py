@@ -1,0 +1,46 @@
+from playwright.sync_api import sync_playwright
+import os
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=os.environ['CV_CHROMIUM'],headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
+ page=b.new_page(viewport={'width':248,'height':340},has_touch=True,is_mobile=True)
+ page.on('pageerror',lambda e:print('JS',e,flush=True))
+ page.goto('http://127.0.0.1:18140/live.html')
+ page.wait_for_function('typeof window.readLive==="function"')
+ page.evaluate("window.states=[];ChessVisionNative.overlay=s=>states.push(JSON.parse(s))")
+ def frame(x):page.evaluate("x=>readLive({placement:x,black:false,confidence:.99})",x)
+ frame('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR')
+ page.click('#ask')
+ page.get_by_text('Enable · Compare both',exact=True).click()
+ page.click('#open')
+ page.wait_for_timeout(1100)
+ assert page.inner_text('#move')=='Tracking'
+ assert not page.evaluate('states.filter(x=>x?.arrows).at(-1).arrows.length')
+ page.screenshot(path='/tmp/track.png')
+ page.click('#hint')
+ page.wait_for_function('states.filter(x=>x?.arrows).at(-1)?.arrows?.length>0')
+ page.screenshot(path='/tmp/hint.png')
+ page.wait_for_function('states.filter(x=>x?.arrows).at(-1)?.arrows?.length===0',timeout=5000)
+ page.click('#hint');page.wait_for_function('states.filter(x=>x?.arrows).at(-1)?.arrows?.length>0')
+ frame('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR')
+ assert not page.evaluate('states.filter(x=>x?.arrows).at(-1).arrows.length')
+ page.wait_for_timeout(500)
+ assert page.inner_text('#turn')=='Black'
+ assert 'e4' in page.evaluate("localStorage.record")
+ page.click('#min');page.set_viewport_size({'width':54,'height':240});page.tap('#ask')
+ page.wait_for_function("states.filter(s=>s?.arrows).at(-1).arrows.length>0")
+ page.tap('#ask')
+ assert not page.evaluate("states.filter(s=>s?.arrows).at(-1).arrows.length")
+ page.reload();page.set_viewport_size({'width':248,'height':340})
+ page.wait_for_function('typeof window.readLive==="function"')
+ frame('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR')
+ assert page.inner_text('#turn')=='Black'
+ assert page.inner_text('#move')=='Tracking'
+ page.click('#open');page.click('#tabHistory');page.click('#history');page.get_by_text('Review moves',exact=True).click()
+ page.wait_for_function('document.querySelector("#msg").textContent.includes("1 of 1")')
+ print('Silent default concealment, hint expiry, move invalidation, bubble toggle, recording, restore and review passed')
+ page.click('#back');page.click('#tabAnalysis')
+ page.click('#pause')
+ page.evaluate("clearLive(true)")
+ page.evaluate("readLive({placement:'4k3/8/8/8/8/8/P7/4K3',black:false,confidence:.97,marks:[40,48],clock:'b'})")
+ assert page.inner_text('#turn')=='Black'
+ print('Clock and highlight agreement passed')
