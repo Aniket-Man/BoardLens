@@ -1,0 +1,26 @@
+name: Publish verified BoardLens APK
+on:
+  push:
+    branches: [release-input-0.7.0]
+    paths: [release-input/READY]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and publish original APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=BoardLens-0.7.0.apk
+          cat release-input/part-* > "$apk"
+          echo "8d449289f648890246eb9cb0a09dd595b6ee572106fb64ac3cd45e8dbcc8452b  $apk" | sha256sum -c -
+          sha256sum -c SHA256SUMS
+          target=$(cat release-input/READY)
+          test "$target" = "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)"
+          gh release create v0.7.0 "$apk" SHA256SUMS --target "$target" --title "BoardLens 0.7.0" --notes "Signed ARM64 Android test build for game review and offline practice. Android 10 or newer."
