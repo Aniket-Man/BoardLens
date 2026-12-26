@@ -52,7 +52,7 @@ final class OfflineRuntime {
                     if(path.isEmpty()) path="index.html";
                     if(!path.matches("[a-zA-Z0-9_./-]+")||path.contains("..")||path.startsWith("models/")) return absent();
                     String type=path.endsWith(".mjs")||path.endsWith(".js")?"text/javascript":
-                        path.endsWith(".css")?"text/css":path.endsWith(".png")?"image/png":
+                        path.endsWith(".css")?"text/css":path.endsWith(".webp")?"image/webp":path.endsWith(".png")?"image/png":
                         path.endsWith(".wasm")?"application/wasm":path.endsWith(".html")?"text/html":"text/plain";
                     return new WebResourceResponse(type, type.startsWith("text/")?"UTF-8":null, context.getAssets().open(path));
                 }catch(Exception e){return absent();}

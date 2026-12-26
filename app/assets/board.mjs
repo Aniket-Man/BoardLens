@@ -1,6 +1,6 @@
 import {Chess} from './lib/chess.mjs';
 const colors={Garden:['eeeed2','769656'],Lake:['dfecf4','6994af'],Walnut:['f0d9b5','b58863'],Slate:['c2cad4','596679'],Lilac:['eee3ff','9076b7'],Mint:['dbf3e9','579784'],Clay:['ffebdf','bc7664'],Honey:['fff3c9','cf994d'],Frost:['fafafa','95a1ad'],Ocean:['cef1f5','417e8a'],Olive:['f1edc9','89894f'],Rose:['ffe3ef','ba7899']};
-export const prefs={board:'Garden',pieces:'Classic',sound:'Wood',volume:40,theme:'Dark',coords:true,targets:'Dots',input:'Both',motion:'Fast',haptic:false,light:'#eeeed2',dark:'#769656',accent:'#81ecc1',highlight:'#dacf59',...JSON.parse(localStorage.visual1||'{}')};
+export const prefs={board:'Garden',pieces:'Classic',sound:'Wood',volume:40,theme:'Dark',coords:true,targets:'Dots',input:'Both',motion:'Fast',haptic:false,light:'#eeeed2',dark:'#769656',accent:'#a6de72',highlight:'#dacf59',...JSON.parse(localStorage.visual1||'{}')};
 const root=document.documentElement;
 export function apply(){
  const colorset=colors[prefs.board]?.map(x=>'#'+x)||[prefs.light,prefs.dark];
@@ -85,7 +85,7 @@ export function appearance(host){
  row.append(input);host.append(row)
  };
  host.append(preview);
- field('board','Board',[...Object.keys(colors),'Custom']);field('pieces','Pieces',['Classic','Ink','Symbols','Shadow']);field('theme','App theme',['Dark','Light','AMOLED','System']);
+ field('board','Board',[...Object.keys(colors),'Custom']);field('pieces','Pieces',['Classic','Ink','Symbols','Shadow']);field('theme','App theme',['Dark','Light','AMOLED','Forest','Plum','Ocean','Cocoa','System']);
  field('sound','Move sounds',['Wood','Classic','Soft','Modern','Silent']);field('volume','Volume','range');field('input','Move pieces',['Both','Tap','Drag']);field('motion','Animation',['Fast','Smooth','Off']);field('coords','Coordinates','checkbox');field('targets','Legal moves',['Dots','Rings','Off']);field('haptic','Vibration','checkbox');
  for(const [k,l] of [['light','Light squares'],['dark','Dark squares'],['highlight','Last move'],['accent','Accent']])field(k,l,'color')
 }

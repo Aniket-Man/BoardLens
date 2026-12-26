@@ -119,6 +119,7 @@ export function account(root,refresh){
     button('Create account',()=>render('signup'));
     form.append(element('p','You can keep using BoardLens as a guest. Your guest games stay separate.','sub'))
    }else{
+    if(mode==='confirm')button('Already confirmed? Sign in',()=>render('login','If you opened the email link, try signing in with your password.'));
     if(verify)button('Resend code',async()=>{
      await auth(recovery?'recover':'resend',recovery?{email}:{type:'signup',email});
      render(mode,'Check your inbox for the latest code.')

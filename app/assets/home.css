@@ -115,3 +115,70 @@ html[data-theme=Light] nav .current{background:#beeade}
 #account button{min-height:46px}
 #account .link{background:none;color:var(--acid);border:0}
 #account [role=status]:empty{display:none}
+:root{--base:#222320;--panel:#30312d;--edge:#42443e;--mute:#babcaf;--text:#f8f8f2}
+html[data-theme=Forest]{--base:#10231e;--panel:#1c352b;--edge:#315346;--mute:#acd0bd}
+html[data-theme=Plum]{--base:#21172d;--panel:#372644;--edge:#564065;--mute:#d9bfdc}
+html[data-theme=Ocean]{--base:#101e2c;--panel:#1a3044;--edge:#30475f;--mute:#aabed5}
+html[data-theme=Cocoa]{--base:#281c18;--panel:#3c2d24;--edge:#58453a;--mute:#d7c1ac}
+body nav{background:var(--panel);border:0;box-shadow:0 -3px 18px #0002}
+body nav .current{background:transparent;color:var(--acid);font-weight:800}
+body nav button{font-weight:650;gap:5px}
+header h1{font-size:22px;font-weight:820}
+body header{margin-bottom:13px}
+#home .hero{padding:0;margin:0}
+.billboard{border-radius:18px;position:relative;isolation:isolate;overflow:hidden;background:#073628;padding:17px;min-height:clamp(120px,32vw,184px);display:flex;flex-direction:column;justify-content:center}
+.billboard.purple{background:#1b0e4c}
+.scenery{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+.billboard:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#00160b70,transparent 80%);z-index:-1}
+#home .hero .billboard h2,#training .billboard h2{font-size:clamp(21px,6.1vw,34px);font-weight:820;margin:6px 0 3px;letter-spacing:-.8px;color:white;max-width:72%;line-height:1.08}
+body #home .hero .billboard small,#training .billboard small{font-size:10px;color:#c0ef89;letter-spacing:1.4px}
+#training .billboard small{color:#f9d889}
+#home .hero .billboard p,#training .billboard p{font-size:13px;margin:4px 0;color:#fafaffdb;max-width:60%;text-shadow:0 1px 4px #000}
+body #home .hero .primary,body .primary{border-radius:12px;min-height:50px;font-size:16px;font-weight:800;border:0;box-shadow:inset 0 -4px #0003}
+#home .hero .primary{margin-top:12px}
+#home #how{min-height:40px;color:var(--mute);margin:1px auto 5px}
+.goalStrip{background:var(--panel);border-radius:15px;padding:14px 12px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.goalStrip canvas{width:44px;height:44px}
+.goalStrip div{font-weight:550;color:var(--mute);font-size:11px}
+.goalStrip strong{display:block;font-size:clamp(13px,3.7vw,16px);color:var(--text);margin-top:3px;letter-spacing:-.4px}
+#home .homePair button b{background:#514075;color:#e7d0ff;display:grid;place-items:center;width:46px;height:46px;flex-shrink:0;border-radius:14px;font-size:28px}
+#home .homePair button+button b{background:#624528;color:#ffd68d}
+.homePair em{display:block;font:13px/1.5 system-ui;color:var(--mute);margin-top:2px}
+#home .homePair{margin-bottom:14px}
+#training.library{display:flex;flex-direction:column;gap:13px}
+#training .difficulty,#training .resume,.eyebrow{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#training .difficulty{font-weight:650;font-size:14px}
+#training .difficulty select{width:65%;padding:10px}
+#training .resume{border-radius:12px;color:var(--text);text-align:left;padding:10px;width:100%;background:var(--panel)}
+.resume .miniBoard{width:54px;flex-shrink:0}
+.resume strong{flex:1}
+.resume span{font-size:24px}
+.personal{background:var(--panel);padding:16px;border-radius:16px}
+#training .personal h2{margin:0;font-size:19px}
+.personal p{margin:6px 0 12px}
+.personal>button{border:none;background:var(--edge);min-height:46px;width:100%}
+.library details{border-top:1px solid var(--edge)}
+.library>p:last-child{margin:0;text-align:center;font-size:11px}
+body :is(#training,#preferences,#games,#reviewPane,#practice) :is(input,textarea,select,button:not(.primary,.square,.game,.link)):not(.current){background-color:var(--panel);color:var(--text);border-color:var(--edge);border-radius:12px}
+body #training .personal>button:not(.primary){background:var(--edge)}
+body #account,body #appearance,body #preferences>.panel{background:var(--panel);padding:16px;border-radius:16px;margin:0 0 16px}
+#preferences #notify{width:100%;margin-bottom:12px}
+#training.solving h2{font-size:21px;margin:6px 0 14px}
+.eyebrow{color:var(--mute);font-weight:750;font-size:11px;letter-spacing:1.4px}
+.steps{display:flex;gap:4px}
+.steps i{width:15px;height:6px;border-radius:3px;background:var(--edge)}
+.steps .filled{background:var(--acid)}
+#training.solving .sub{font-size:15px;color:var(--text);font-weight:550;text-align:center;line-height:1.45;margin:14px 0}
+.solving .tools button{min-height:50px;font-size:14px}
+#training.solving .tools .primary{flex-basis:100%}
+body:has(.solving:not([hidden])) nav{display:none}
+body:has(.solving:not([hidden])) main{padding-bottom:20px!important}
+@media(max-width:350px){.goalStrip{padding:10px 7px}.goalStrip canvas{width:34px;height:34px}.goalStrip div{font-size:10px}.homePair em{font-size:12px}}
+html[data-theme=Light] #home .billboard h2{background:none}
+html[data-theme=Light] #home .homePair button{padding:12px;border-radius:14px;margin:8px 0;border:none}
+#training .resume .miniBoard{pointer-events:none}
+#training.solving .tools button:active,button.primary:active{transform:translateY(2px)}
+#account input{border:1px solid var(--edge);padding:10px;background:var(--base)!important}
+#account input:focus{outline:2px solid var(--acid)}
+#account form button.link{min-height:40px}
+#account form button.link:last-of-type{border:1px solid var(--edge);border-radius:12px}

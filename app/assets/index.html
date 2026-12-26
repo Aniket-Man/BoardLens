@@ -5,8 +5,10 @@
 <body><main>
 <header><div class="crest"><img src="logo.png" width="44" style="border-radius:14px"></div><div><h1 id="heading">BoardLens</h1></div><button id="toSettings">Settings</button></header>
 <div id="home">
-<div class="hero"><small id="liveState">FROM ANOTHER APP</small><h2 id="liveTitle">Record a chess game</h2><p id="liveHelp">Share your screen, then open your chessboard. BoardLens saves the moves on this phone.</p><button class="primary" id="live">Record game</button><button id="how">How does it work?</button></div>
-<div class="homePair"><button id="toPractice"><b>♞</b>Play offline <span>›</span></button><button id="toPuzzles"><b>◇</b>Solve puzzles <span>›</span></button></div>
+<div class="hero"><div class="billboard" id="forest"><small id="liveState">SCREEN RECORDING</small><h2 id="liveTitle">Record a game</h2><p id="liveHelp">Save your moves for review.</p></div>
+<button class="primary" id="live">Record game</button><button id="how">How does it work?</button></div>
+<div id="daily"></div>
+<div class="homePair"><button id="toPuzzles"><b>♜</b><div>Solve puzzles<em>Train tactics or revisit mistakes</em></div><span>›</span></button><button id="toPractice"><b>♞</b><div>Play offline<em>Practise against a chess engine</em></div><span>›</span></button></div>
 <div class="hTitle"><h2>Recent games</h2><button id="toHistory">See all ›</button></div><div id="recent"></div>
 </div>
 <div id="games" hidden></div><div id="reviewPane" hidden></div>

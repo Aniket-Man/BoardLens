@@ -1,9 +1,11 @@
+import {goalStrip,poster} from './studio.mjs';
+import {board as preview} from './board.mjs';
 import {Chess} from './lib/chess.mjs';
 import {play,code} from './coach.mjs';
 import {squares,sound,gestures} from './board.mjs';
 import {bands,progress} from './progress.mjs';
 import {store} from './archive.mjs';
-export function trainer({train,make,say,btn,group,choice,enter,active,personal,review}){
+export function trainer({train,make,say,btn,group,choice,enter,active,personal,review,leave}){
  let events=[],generation=0;
  const logs=async()=>events=(await store()).filter(e=>e.attempt).sort((a,b)=>a.time-b.time);
  const due=(p,id)=>p.due[id]?.time||0;
@@ -11,21 +13,34 @@ export function trainer({train,make,say,btn,group,choice,enter,active,personal,r
   const q=r.stats[i];return {id:r.id+'/'+i,fen:r.moves[i].before,line:q.solution||[q.best],theme:q.theme,game:r.id,i}
  });
  async function menu(){
+  leave();
   const token=++generation;train.replaceChildren(say('Loading puzzles…'));await logs();if(token!==generation||!active())return;
   const p=progress(events),list=mine().sort((a,b)=>due(p,a.id)-due(p,b.id)),goal=+localStorage.goal9||5;
   const level=choice([['auto','Match my rating'],...bands.map((b,i)=>[i,b+' · '+(400+400*i)+'–'+(799+400*i)])],localStorage.level9||'auto',v=>localStorage.level9=v);
   const next=btn('Start puzzle',()=>general(),'primary');
-  const track=make('progress');track.max=goal;track.value=p.day;track.style.width='100%';
-  train.replaceChildren(make('h2',bands[p.level]+' · '+p.rating),say(p.day+' of '+goal+' today   ·   '+p.xp+' XP'),track);
   const saved=JSON.parse(localStorage.resume9||'null');
-  if(saved&&(!saved.game||list.some(x=>x.id===saved.id)))train.append(btn('Continue puzzle',()=>show(saved),'primary'));
-  train.append(make('h2','General puzzles'),level,next,say('100,000 positions from Lichess · CC0'),make('h2','From my games'));
+  const resume=saved&&(!saved.game||list.some(x=>x.id===saved.id));
+  const hero=make('div','','billboard purple');poster(hero,true);
+  hero.append(make('small','TACTICS   /   '+p.xp+' XP'),make('h2','General puzzles'),say('100,000 Lichess puzzles'));
+  const options=make('label','Difficulty','difficulty');level.setAttribute('aria-label','Difficulty');options.append(level);
+  train.className='library';train.replaceChildren(goalStrip(p,goal),hero,options,next);
+  if(resume){
+   const cont=btn('',()=>show(saved),'resume'),g=new Chess(saved.fen);
+   for(const u of saved.line.slice(0,saved.step||0))play(g,u);
+   cont.setAttribute('aria-label','Continue puzzle');cont.append(preview(g.fen(),null,true),make('strong','Continue puzzle'),make('span','›'));train.append(cont)
+  }
+  const section=make('div','','personal');section.append(make('h2','From my games'));
   if(list.length){
-   train.append(say(list.filter(x=>due(p,x.id)<=Date.now()).length+' due · '+list.length+' saved'),btn('Practise mistakes',()=>show(list[0])));
-   for(const [i,x] of list.entries())train.append(btn('Mistake '+(i+1)+' · '+(due(p,x.id)>Date.now()?'Review later':'Ready'),()=>show(x)))
-  }else train.append(say('Your missed chances appear here after game analysis.'),btn('Review games',()=>review()));
+   section.append(say(list.filter(x=>due(p,x.id)<=Date.now()).length+' ready · '+list.length+' saved'),btn('Practise mistakes',()=>show(list[0])));
+   const more=make('details');more.append(make('summary','All saved mistakes'));
+   for(const [i,x] of list.entries()){
+    const row=btn('',()=>show(x),'resume');row.append(preview(x.fen,null,true),make('strong','Mistake '+(i+1)),say(due(p,x.id)>Date.now()?'Later':'Ready'));more.append(row)
+   }
+   section.append(more)
+  }else section.append(say('Review a game to practise the moves you missed.'),btn('Review games',()=>review()));
+  train.append(section);
   const details=make('details');details.append(make('summary','Level history and daily goal'),choice([3,5,10,20].map(x=>[x,x+' puzzles a day']),goal,v=>{localStorage.goal9=v;if(localStorage.owner9)localStorage['changed:'+localStorage.owner9+':goal9']=Date.now();menu()}));
-  bands.forEach((b,i)=>details.append(say(b+' · '+p.levels[i]+' clean solves')));train.append(details)
+  bands.forEach((b,i)=>details.append(say(b+' · '+p.levels[i]+' clean solves')));train.append(details,say('Puzzle collection · Lichess CC0'))
  }
  async function general(){
   const token=++generation,p=progress(events),level=localStorage.level9||'auto',k=level==='auto'?p.level:+level;
@@ -46,13 +61,14 @@ export function trainer({train,make,say,btn,group,choice,enter,active,personal,r
   }catch{if(active())train.replaceChildren(say('Could not load the puzzle.'),btn('Retry',general))}
  }
  function show(x){
-  enter();const token=++generation;
+  enter();train.className='solving';const token=++generation;
   const board=make('div','','miniBoard big'),note=say('Find the best move.'),tools=group(),title=make('h2');
   note.setAttribute('aria-live','polite');
   let g,from='',step=0,hint=0,busy=false,done=false,last,assisted=!!x.assisted;
   const valid=()=>token===generation&&active()&&board.isConnected;
   function save(){localStorage.resume9=JSON.stringify({...x,step,assisted})}
   function draw(){
+   Array.from(steps.children).forEach((e,i)=>e.classList.toggle('filled',done||i*2<step));
    const u=x.line[step],selected=hint?u?.slice(0,2):from;
    board.replaceChildren(squares(g,{clickable:true,flip:x.fen.split(' ')[1]==='b',last,selected,targets:hint===2?[u.slice(2,4)]:from?g.moves({square:from,verbose:true}).map(m=>m.to):[]}))
   }
@@ -67,9 +83,9 @@ export function trainer({train,make,say,btn,group,choice,enter,active,personal,r
   }
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   function finish(reveal){
-   done=true;localStorage.removeItem('resume9');record(reveal?'shown':assisted?'assisted':'solved');
+   done=true;draw();localStorage.removeItem('resume9');record(reveal?'shown':assisted?'assisted':'solved');
    sound(reveal?'move':'finish');title.textContent=reveal?'Solution':assisted?'Solved with help':'Solved';
-   note.textContent=g.history().join(' ')+' · '+x.theme;
+   note.textContent=g.history().join(' ')+' · '+x.theme.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/\b(short|long|veryLong|oneMove|crushing|advantage)\b/g,'').trim();
    tools.replaceChildren(btn('Next puzzle',async()=>{
     if(!x.game)return general();
     const p=progress(events),next=mine().find(y=>y.id!==x.id&&due(p,y.id)<=Date.now());
@@ -106,7 +122,10 @@ export function trainer({train,make,say,btn,group,choice,enter,active,personal,r
    for(const u of x.line){await wait(580);if(!valid())return;last=play(g,u);sound(last);draw()}
    finish(true)
   }));
-  train.replaceChildren(title,board,note,tools);reset(x.step||0);window.scrollTo(0,0)
+  const badge=make('div',x.game?'FROM MY GAMES':'GENERAL PUZZLES','eyebrow');
+  const steps=make('div','','steps');steps.setAttribute('aria-hidden','true');
+  for(let i=0;i<x.line.length;i+=2)steps.append(make('i'));
+  badge.append(steps);train.replaceChildren(badge,title,board,note,tools);reset(x.step||0);window.scrollTo(0,0)
  }
  return {menu,show,cancel:()=>generation++}
 }

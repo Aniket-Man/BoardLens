@@ -1,0 +1,27 @@
+name: Publish BoardLens 0.9.2
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [release/0.9.2.json]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check game logic
+        run: node --test tests/*.test.mjs
+      - name: Restore unchanged assets and verify the signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v0.9.1 --pattern BoardLens-0.9.1.apk
+          echo 'd8a8282aa8d7ef522474ec880bae7f7788d14b5dd1675f057801cad1241bd025  BoardLens-0.9.1.apk' | sha256sum -c -
+          python3 release/assemble92.py
+          sha256sum -c SHA256SUMS
+          gh release create v0.9.2 BoardLens-0.9.2.apk SHA256SUMS --target "$GITHUB_SHA" --title "BoardLens 0.9.2" --prerelease --notes "New illustrated home, daily goal ring, puzzle dashboard, position previews, solve progress and four colour themes. Email code delivery depends on server templates. Try signing in if the email confirmation already succeeded."

@@ -26,8 +26,8 @@ if [[ ! -s $signer ]]; then
  keytool -genkeypair -keystore "$signer" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=ChessVision Android Test,O=ChessVision,C=IN" >/dev/null
  chmod 600 "$signer"
 fi
-"$BT/apksigner" sign --ks "$signer" --ks-pass pass:android --out "$out/BoardLens-0.9.1.apk" "$out/aligned.apk"
-"$BT/apksigner" verify --verbose --print-certs "$out/BoardLens-0.9.1.apk" > "$out/signature.txt"
-"$BT/zipalign" -c -P 16 4 "$out/BoardLens-0.9.1.apk"
-"$BT/aapt" dump badging "$out/BoardLens-0.9.1.apk" > "$out/manifest.txt"
-ls -lh "$out/BoardLens-0.9.1.apk"
+"$BT/apksigner" sign --ks "$signer" --ks-pass pass:android --out "$out/BoardLens-0.9.2.apk" "$out/aligned.apk"
+"$BT/apksigner" verify --verbose --print-certs "$out/BoardLens-0.9.2.apk" > "$out/signature.txt"
+"$BT/zipalign" -c -P 16 4 "$out/BoardLens-0.9.2.apk"
+"$BT/aapt" dump badging "$out/BoardLens-0.9.2.apk" > "$out/manifest.txt"
+ls -lh "$out/BoardLens-0.9.2.apk"

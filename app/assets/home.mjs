@@ -1,3 +1,5 @@
+import {goalStrip,poster} from './studio.mjs';
+import {progress} from './progress.mjs';
 import {account} from './account.mjs';
 import {trainer} from './trainer.mjs';
 import {board as thumbnail,appearance,sound} from './board.mjs';
@@ -13,17 +15,18 @@ const paths=['M3 10L12 3 21 10V21H15V14H9V21H3Z','M7 20H18L16 16H9L7 20ZM9 16L15
 export function setupHome(state,back,redraw){
  const main=document.querySelector('main'),home=$('home'),practice=$('practice'),history=$('games'),review=$('reviewPane'),prefs=$('preferences');
  let page='',selected=null,run=0;
+ poster($('forest'));
  appearance($('appearance'));
  queueMicrotask(()=>account($('account'),refresh));
  const train=make('div'),insights=make('div');
- main.append(train,insights);
+ train.id='training';main.append(train,insights);
  const pages={Home:home,Games:history,Training:train,Insights:insights,Settings:prefs,Practice:practice,Analysis:review};
  const nav=make('nav');document.body.append(nav);
  const tabs=['Home','Games','Training'];
  const labelFor=k=>({Training:'Puzzles',Analysis:'Game review',Practice:'Play offline'}[k]||k);
  const backButton=btn('‹ Back',()=>window.boardLensBack()); document.querySelector('header').prepend(backButton);
  tabs.forEach((key,i)=>{
-  const b=btn('',()=>go(key));b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+paths[[0,2,1,3,4][i]]+'"/></svg>'+labelFor(key);nav.append(b)
+  const b=btn('',()=>go(key));b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+paths[[0,2,1,3,4][i]]+'"/></svg>'+labelFor(key);if(key==='Training')b.querySelector('path').setAttribute('d','M3 4H9C7 -1 17 -1 15 4H21V10C16 8 16 16 21 14V21H14C16 16 8 16 10 21H3V14C8 16 8 8 3 10Z');nav.append(b)
  });
  let all=[],timer,epoch=0;
  const engine=new Backends(null),say=t=>make('p',t,'sub'),group=(...items)=>{const box=make('div','','tools');box.append(...items);return box};
@@ -40,7 +43,7 @@ export function setupHome(state,back,redraw){
    const extra=map.get(x.id)||{};return {...x,meta:extra.meta||{},stats:extra.stats||[],label:x.source+' · '+new Date(x.time).toLocaleString()}
   });
   for(const r of all){const a=map.get('eval:'+r.id);if(a&&(r.line===a.line||r.line.startsWith(a.line+' ')))r.stats=a.stats}
-  if(page==='Home')cards($('recent'),2);
+  if(page==='Home'){cards($('recent'),2);$('daily').replaceChildren(goalStrip(progress(data.filter(e=>e.attempt).sort((a,b)=>a.time-b.time)),+localStorage.goal9||5))}
   if(page==='Games')games();
  }
  function open(r,index){selected=Object.assign(r,restore(r));go('Analysis',index)}
@@ -51,7 +54,7 @@ export function setupHome(state,back,redraw){
    title.append(make('span',r.label),make('span',(r.meta.result||r.result)+' · '+Math.ceil(r.line.split(' ').length/2)+(r.line.split(' ').length<=2?' move · ':' moves · ')+(mine(r).length?avg(mine(r)):'Not reviewed')+(r.assist?' · Assisted':'')));
    b.append(thumbnail(r.fen||restore(r).fen,null,true),title,make('i','Review ›'));target.append(b)
   }
-  if(!list.length)target.append(say('No matching games yet. Play offline or import a PGN.'))
+  if(!list.length)target.append(say(query?'No matching games.':'Record a game or play offline to see it here.'))
  }
  function games(){
   const field=make('input'),list=make('div'),area=make('textarea'),msg=say('');
@@ -150,6 +153,7 @@ export function setupHome(state,back,redraw){
   return [...found.values()].sort((a,b)=>a.due-b.due)
  }
  const solver=trainer({train,make,say,btn,group,choice,personal:puzzles,active:()=>page==='Training',
+  leave(){solving=false;backButton.hidden=true;document.querySelector('header .crest').hidden=false},
   enter(){solving=true;backButton.hidden=false;document.querySelector('header .crest').hidden=true},
   review(id,i){const r=all.find(r=>r.id===id);if(r)open(r,i+1);else go('Games')}});
  function training(){solving=false;backButton.hidden=true;document.querySelector('header .crest').hidden=false;solver.menu()}
@@ -212,9 +216,9 @@ export function setupHome(state,back,redraw){
   const on=!!native?.isSharing?.();
   if(on===sharing)return;
   sharing=on;
-  $('liveState').textContent=on?'SCREEN SHARING ON':'FROM ANOTHER APP';
-  $('liveTitle').textContent=on?'Open your chessboard':'Record a chess game';
-  $('liveHelp').textContent=on?'Keep the whole board visible. Recognised moves are saved in Games.':'Share your screen, then open your chessboard. BoardLens saves the moves on this phone.';
+  $('liveState').textContent=on?'SCREEN SHARING ON':'SCREEN RECORDING';
+  $('liveTitle').textContent=on?'Open your chessboard':'Record a game';
+  $('liveHelp').textContent=on?'Keep the whole board visible.':'Save your moves for review.';
   $('live').textContent=on?'Stop recording':'Record game';
   $('live').classList.toggle('stop',on);
   if(!on)refresh()
