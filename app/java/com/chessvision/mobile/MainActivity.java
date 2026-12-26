@@ -15,12 +15,13 @@ import android.widget.Toast;
 
 public class MainActivity extends Activity {
     private OfflineRuntime web;
-    private boolean requesting;
+    private WebView screenView;
+    private boolean requesting,waitingForPermission;
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         FrameLayout root=new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(16,22,16));
-        WebView view=new WebView(this);view.setBackgroundColor(Color.rgb(16,22,16));
+        WebView view=new WebView(this);screenView=view;view.setBackgroundColor(Color.rgb(16,22,16));
         root.addView(view,new FrameLayout.LayoutParams(-1,-1));
         if(Build.VERSION.SDK_INT>=30){
             getWindow().setDecorFitsSystemWindows(false);
@@ -33,6 +34,7 @@ public class MainActivity extends Activity {
         web=new OfflineRuntime(this,view,"index.html",new OfflineRuntime.Ui(){
             @Override public void overlay(String raw){if(getIntent().hasExtra("setup"))web.run("window.practice?.("+org.json.JSONObject.quote(getIntent().getStringExtra("setup"))+")");}
             @Override public void startCapture(){requestProjection();}
+            @Override public void endCapture(){stopService(new Intent(MainActivity.this,LiveOverlayService.class));}
         });
     }
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);if(web!=null&&i.hasExtra("setup"))web.run("window.practice?.("+org.json.JSONObject.quote(i.getStringExtra("setup"))+")");}
@@ -40,8 +42,8 @@ public class MainActivity extends Activity {
         if(requesting)return;
         if(!Settings.canDrawOverlays(this)){
             try{
-                startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));
-                Toast.makeText(this,"Allow display over other apps, then tap Live Overlay again.",Toast.LENGTH_LONG).show();
+                waitingForPermission=true;startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));
+                Toast.makeText(this,"Allow BoardLens to display over other apps, then return here.",Toast.LENGTH_LONG).show();
             }catch(ActivityNotFoundException e){Toast.makeText(this,"This device does not offer floating windows.",Toast.LENGTH_LONG).show();}
             return;
         }
@@ -65,6 +67,19 @@ public class MainActivity extends Activity {
             android.util.Log.e("ChessVision","Android rejected starting the overlay service",e);
             Toast.makeText(this,"Live Overlay: keep ChessVision open and start a new screen-sharing session.",Toast.LENGTH_LONG).show();
         }
+    }
+    @Override protected void onResume(){
+        super.onResume();
+        if(waitingForPermission){
+            waitingForPermission=false;
+            if(Settings.canDrawOverlays(this))requestProjection();
+        }
+    }
+    @Override public void onBackPressed(){
+        if(web==null){super.onBackPressed();return;}
+        screenView.evaluateJavascript("window.boardLensBack?.() || false",result->{
+            if(!"true".equals(result))moveTaskToBack(true);
+        });
     }
     @Override protected void onPause(){if(web!=null)web.run("window.chessVisionPause?.()");super.onPause();}
     @Override protected void onDestroy(){if(web!=null)web.close();super.onDestroy();}

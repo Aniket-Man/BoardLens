@@ -10,9 +10,9 @@ with sync_playwright() as p:
  def frame(x):page.evaluate("x=>readLive({placement:x,black:false,confidence:.99})",x)
  frame('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR')
  page.click('#ask')
- page.get_by_text('Enable · Compare both',exact=True).click()
- page.click('#open')
- page.wait_for_timeout(1100)
+ page.get_by_text('Compare both',exact=True).click()
+ page.click('#open');page.get_by_text('All controls',exact=True).click()
+ page.wait_for_function('states.filter(x=>x?.arrows).at(-1)?.arrows?.length>0');page.wait_for_function('states.filter(x=>x?.arrows).at(-1)?.arrows?.length===0')
  assert page.inner_text('#move')=='Tracking'
  assert not page.evaluate('states.filter(x=>x?.arrows).at(-1).arrows.length')
  page.screenshot(path='/tmp/track.png')
@@ -35,7 +35,7 @@ with sync_playwright() as p:
  frame('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR')
  assert page.inner_text('#turn')=='Black'
  assert page.inner_text('#move')=='Tracking'
- page.click('#open');page.click('#tabHistory');page.click('#history');page.get_by_text('Review moves',exact=True).click()
+ page.click('#open');page.get_by_text('All controls',exact=True).click();page.click('#tabHistory');page.click('#history');page.get_by_text('Review moves',exact=True).click()
  page.wait_for_function('document.querySelector("#msg").textContent.includes("1 of 1")')
  print('Silent default concealment, hint expiry, move invalidation, bubble toggle, recording, restore and review passed')
  page.click('#back');page.click('#tabAnalysis')

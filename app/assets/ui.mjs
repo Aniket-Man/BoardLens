@@ -180,7 +180,6 @@ setInterval(updateClock,250);
 $('mode').value=state.mode;$('side').value=state.side;$('white').value=state.elo[0];$('black').value=state.elo[1];
 render();
 
-$("live").onclick=()=>{state.pause();globalThis.ChessVisionNative?.startCapture();};
 
 const enterPractice=setupHome(state,back,render);
 window.practice=raw=>{

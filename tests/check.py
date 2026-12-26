@@ -7,7 +7,7 @@ with sync_playwright() as p:
     page=browser.new_page(viewport={'width':400,'height':860},has_touch=True,is_mobile=True)
     page.goto('http://127.0.0.1:18140/live.html')
     page.wait_for_function('typeof window.readLive==="function"')
-    page.click('#open');page.click('#silent');page.get_by_text('Continuous analysis',exact=True).click()
+    page.click('#open');page.get_by_text('All controls',exact=True).click();page.click('#silent');page.get_by_text('Continuous analysis',exact=True).click()
     page.evaluate("""() => {
       window.states=[];
       ChessVisionNative.overlay=x=>states.push(JSON.parse(x));
@@ -43,7 +43,7 @@ with sync_playwright() as p:
     assert page.is_visible('#bubble')
     page.click('#bubble')
     page.set_viewport_size({"width":248,"height":340})
-    page.click('#open')
+    page.click('#open');page.get_by_text('All controls',exact=True).click()
     assert page.is_visible('#full')
     page.click('#pause')
     assert page.inner_text('#pause')=='Resume'

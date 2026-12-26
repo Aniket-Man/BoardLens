@@ -1,0 +1,27 @@
+name: Publish BoardLens 0.8.0
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [release/0.8.0.json]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check game logic
+        run: node --test tests/*.test.mjs
+      - name: Restore unchanged assets and verify the signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v0.7.0 --pattern BoardLens-0.7.0.apk
+          echo '8d449289f648890246eb9cb0a09dd595b6ee572106fb64ac3cd45e8dbcc8452b  BoardLens-0.7.0.apk' | sha256sum -c -
+          python3 release/assemble.py
+          sha256sum -c SHA256SUMS
+          gh release create v0.8.0 BoardLens-0.8.0.apk SHA256SUMS --target "$GITHUB_SHA" --title "BoardLens 0.8.0" --notes "Simpler recording controls, one-tap repeat hints and guided game review. ARM64 Android 10+. Existing custom layouts are preserved. Use Settings → Reset for the four new default controls."

@@ -32,3 +32,18 @@
 #full .row button{flex-basis:60px}
 #rail #ask{min-width:var(--size)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+#rail #who,#rail #ask,#rail #open,#rail #fold,#rail #mp{font:650 11px system-ui;letter-spacing:0;line-height:1.1}
+#rail #who{flex-direction:column;gap:2px}
+#rail #who:before{display:none}
+#rail #who[data-side=w],#rail #who[data-side=b]{flex-direction:column-reverse}
+#rail #who[data-side=w]:before,#rail #who[data-side=b]:before{display:block;content:"to move";background:none;width:auto;height:auto;border:none;font-size:9px;color:#c3ccdd}
+#rail.captions :is(#who,#open,#mp,#ask,#fold):after{display:none}
+#rail #open{box-shadow:none}
+#rail #ask:not(.shown){background:#83edc3;color:#0c2830}
+#choices .stopAction{color:#ffb4ab;border-color:#8e545a}
+#choices button{min-height:44px}
+#sheet #choices.quick{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#sheet #choices.quick button{width:100%;text-align:center;font:600 13px system-ui;min-height:49px;padding:6px;margin:0}
+#sheet #choices.quick button:first-child,#sheet #choices.quick button:last-child{grid-column:span 2}
+#choices button[data-explain]:after{content:attr(data-explain);display:block;font:400 11px system-ui;color:#bac8da;margin-top:2px}
+#sheet #back{flex:none;width:64px}

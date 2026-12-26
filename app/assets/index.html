@@ -1,16 +1,16 @@
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101610"><meta name="color-scheme" content="dark">
-<title>ChessVision Mobile</title><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./home.css"></head>
+<title>BoardLens</title><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./home.css"></head>
 <body><main>
-<header><div class="crest"><img src="logo.png" width="44" style="border-radius:14px"></div><div><small>CHESS STUDIO</small><h1 id="heading">BoardLens</h1></div><span class="chip">● On device</span></header>
+<header><div class="crest"><img src="logo.png" width="44" style="border-radius:14px"></div><div><h1 id="heading">BoardLens</h1></div><button id="toSettings">Settings</button></header>
 <div id="home">
-<div class="hero"><small>LIVE OVERLAY</small><h2>Review a board<br>on your screen</h2><p>Record moves privately on your phone. Hints stay off until you enable them.</p><button class="primary" id="live">Start overlay　↗</button></div>
-<div class="homePair"><button id="toPractice"><b>♞</b>Offline practice</button><button id="toSettings"><b>☷</b>Customize rail</button></div>
+<div class="hero"><small id="liveState">FROM ANOTHER APP</small><h2 id="liveTitle">Record a chess game</h2><p id="liveHelp">Share your screen, then open your chessboard. BoardLens saves the moves on this phone.</p><button class="primary" id="live">Record game</button><button id="how">How does it work?</button></div>
+<div class="homePair"><button id="toPractice"><b>♞</b>Play offline</button><button id="toPuzzles"><b>◇</b>Solve puzzles</button></div>
 <div class="hTitle"><h2>Recent games</h2><button id="toHistory">See all ›</button></div><div id="recent"></div>
 </div>
 <div id="games" hidden></div><div id="reviewPane" hidden></div>
-<div id="preferences" hidden><div class="panel"><h2>Side rail</h2><p class="sub">Adjust the overlay here or while reviewing a board.</p><div id="layoutEditor"></div></div><button id="tour">Replay quick start</button></div>
+<div id="preferences" hidden><div class="panel"><h2>Floating controls</h2><p class="sub">Adjust the overlay here or while reviewing a board.</p><div id="layoutEditor"></div></div><button id="tour">Replay quick start</button></div>
 <div id="practice" hidden>
 <section class="board-card" aria-label="Chess game">
 <div class="board-top"><strong id="turn">White to move</strong><button id="flip" type="button" aria-label="Flip board">↕ Flip</button></div>
@@ -18,11 +18,11 @@
 <div class="legend" id="legend"><span class="swatch sf">Stockfish</span><span class="swatch maia">Maia</span><span class="swatch scratch" id="scratch-key" hidden>Scratch v2</span></div>
 </section>
 <section class="panel" aria-label="Practice Auto Play settings">
-<div class="panel-title"><div><h2>Practice Auto Play</h2><p id="status" role="status" aria-live="polite">Paused. Make a move or start Auto Play.</p></div><button id="start" class="primary">Start</button></div>
-<label class="full">Engine mode <select id="mode">
+<div class="panel-title"><div><h2>Play against the engine</h2><p id="status" role="status" aria-live="polite">Paused. Make a move or start Auto Play.</p></div><button id="start" class="primary">Start</button></div>
+<details id="practiceOptions"><summary>Opponent, clock and hints</summary><label class="full">Engine mode <select id="mode">
 <option value="maia">Most Likely Human · Maia 23M</option><option value="scratch">Human Mistakes · Scratch v2</option><option value="stockfish">Stockfish 19 Lite</option><option value="hybrid">Maia + Stockfish</option><option value="mix">Mix Move</option>
 </select></label>
-<label class="full">Auto Play side<select id="side"><option value="b">Black only</option><option value="w">White only</option><option value="both">Both sides</option></select></label>
+<label class="full">Engine plays<select id="side"><option value="b">Black only</option><option value="w">White only</option><option value="both">Both sides</option></select></label>
 <div class="pair"><label>White Elo<input id="white" type="number" min="400" max="2800" step="1" inputmode="numeric" value="1100"></label><label>Black Elo<input id="black" type="number" min="400" max="2800" step="1" inputmode="numeric" value="1100"></label></div>
 <div class="pair"><label>Clock per side (minutes)<input id="clock" type="number" min="1" max="180" value="10" step="1" inputmode="numeric"></label><p id="match-clock" aria-label="Remaining match time"></p></div>
 <p id="live-elo"></p>
@@ -30,7 +30,7 @@
 <label class="check"><input id="adaptive" type="checkbox"> Adaptive Elo (+250, selected side only)</label>
 <label class="check"><input id="queen" type="checkbox" checked> Auto-queen for Auto Play</label>
 <label class="check"><input id="show" type="checkbox" checked> Show engine arrows</label>
-<p id="modeHint"></p>
+<p id="modeHint"></p></details>
 </section>
 <section class="panel" aria-label="Game record">
 <div class="panel-title"><h2>Moves</h2><div class="buttons"><button id="undo">Undo</button><button id="new">New game</button></div></div>

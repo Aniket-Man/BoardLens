@@ -4,6 +4,7 @@ export CV_CHROMIUM=${CV_CHROMIUM:-/tmp/browser/chrome}
 python tests/run_server.py >http.log 2>&1 & pid=$!
 trap 'kill $pid' EXIT
 sleep 1
+python tests/simple.py
 python tests/home.py
 python tests/rail.py
 python tests/check.py

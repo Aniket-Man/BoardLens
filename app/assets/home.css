@@ -53,3 +53,24 @@ nav .current{background:#1c3437;color:var(--acid)}
 #games textarea,#reviewPane textarea,#games input{width:100%;margin:8px 0;background:#20293c;color:white;border:1px solid var(--edge);border-radius:12px;padding:12px}
 #games textarea,#reviewPane textarea{height:150px}
 .meter{background:linear-gradient(to right,#edf6f3 var(--adv),#465572 var(--adv));height:9px;border-radius:8px}
+nav button{width:33.33%;max-width:190px;font-size:12px}
+header button,#how{background:none;border:0;color:#a5e9d2;font-size:14px;padding:6px;min-height:44px}
+header h1{font-size:20px}
+header .crest{flex-shrink:0}
+header{gap:8px}
+#home .hero{padding:20px 18px 6px}
+#home #how{margin:2px auto 0;font-weight:500;font-size:13px}
+#live.stop{background:#ffb9ae}
+.game i{font-size:13px;font-style:normal;white-space:nowrap}
+.game .miniBoard{width:60px;flex-shrink:0}
+#reviewPane .miniBoard.big{max-width:min(100%,43vh,374px)}
+#reviewPane .tools strong{justify-content:center;font-size:13px;min-width:82px}
+#reviewPane .tools>*{font-size:13px}
+#reviewPane details,#practice details{border-radius:12px;background:#1c2434;padding:0 12px;margin:10px 0}
+summary{padding:14px 0;cursor:pointer;color:#bfeedd;font-size:14px}
+#reviewPane .sub{margin:6px 0}
+#reviewPane .tools button:disabled{opacity:.72}
+#reviewPane .tools{margin:5px 0}
+#reviewPane .coach{margin:10px 0}
+#reviewPane h2{margin:18px 0 8px}
+@media(max-width:370px){header h1{font-size:17px}header button{font-size:12px}#reviewPane .tools>*{padding:6px 8px}}

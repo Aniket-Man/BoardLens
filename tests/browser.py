@@ -10,15 +10,15 @@ with sync_playwright() as p:
     page=browser.pages[0] if browser.pages else browser.new_page()
     errs=[];page.on('pageerror',lambda x: (errs.append(str(x)),print('page error',x,flush=True)));page.on('console',lambda m: print('console',m.type,m.text,flush=True) if m.type=='error' else None)
     page.goto(URL)
-    page.get_by_text("Skip",exact=True).click();page.click("#toPractice")
+    page.click('#toPractice');page.click('#practiceOptions summary')
     expect(page.locator('#board button')).to_have_count(64)
     expect(page.locator('#board .target')).to_have_count(0)
     page.locator('#fast').check()
     def load(text):
-        page.locator('summary').click() if not page.locator('#importBox').is_visible() else None
+        page.locator('details:not(#practiceOptions) summary').click() if not page.locator('#importBox').is_visible() else None
         page.locator('#importBox').fill(text);page.locator('#load').click()
         expect(page.locator('#importStatus')).to_contain_text('Position loaded')
-        page.locator('summary').click()
+        page.locator('details:not(#practiceOptions) summary').click()
     for mode,expected in [('maia','e3'),('scratch','Nf3'),('stockfish',None),('hybrid',None),('mix',None)]:
         load(FIXTURE)
         page.locator('#mode').select_option(mode)

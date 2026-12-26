@@ -1,5 +1,5 @@
-export const names={who:'Turn',ask:'Hint',mp:'Pause',open:'Controls',fold:'Minimize',engine:'Engine',visibility:'Arrows',locate:'Find board',quit:'Close'};
-export const defaults={items:['who','ask','mp','open','fold'],axis:'Auto',hand:'Right',touch:44,idle:0,haptic:true,eco:false,captions:false};
+export const names={who:'Turn',ask:'Hint',mp:'Pause',open:'Menu',fold:'Minimize',engine:'Engine',visibility:'Arrows',locate:'Find board',quit:'Close'};
+export const defaults={items:['who','ask','open','fold'],axis:'Auto',hand:'Right',touch:44,idle:0,haptic:true,eco:false,captions:false};
 const key='boardlens.layout';
 export function settings(){
  let v={...defaults,...JSON.parse(localStorage.getItem(key)||'{}')};

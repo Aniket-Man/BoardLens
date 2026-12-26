@@ -15,25 +15,24 @@ with sync_playwright() as p:
  def rail():resize(54,240)
  def shot(n):page.screenshot(path='/tmp/'+n+'.png')
  def choice(s):page.get_by_text(s,exact=True).tap()
- assert page.inner_text('#ask')=='Off'
+ assert page.inner_text('#ask')=='Hint'
  shot('off')
- for name in ['who','ask','mp','open','fold']:
+ for name in ['who','ask','open','fold']:
   box=page.locator('#'+name).bounding_box()
   print(name,box,flush=True)
   assert box['width']>=44 and box['height']>=44 and box['y']+box['height']<=240
- tap('ask');more();shot('enable');choice('Enable · Compare both');rail()
- page.wait_for_timeout(1200)
+ tap('ask');more();shot('enable')
  assert not page.evaluate('states.filter(x=>x.arrows).some(x=>x.arrows.length)')
- shot('ready');tap('ask')
+ choice('Compare both');rail()
  page.wait_for_function('states.filter(x=>x.arrows).at(-1).arrows.length>0')
  print('Engine results',page.evaluate('states.filter(x=>x.arrows).at(-1).arrows'),flush=True)
  page.wait_for_function('states.filter(x=>x.arrows).at(-1).arrows.length===0')
  tap('ask');tap('ask');assert page.inner_text('#ask')=='Hint'
  tap('fold');resize(48,48);tap('bubble');rail();assert page.is_visible('#rail')
  tap('who');more();choice('White to move');rail()
- tap('open');more();shot('controls');tap('hintPrefs');shot('prefs');choice('Agreement only');tap('back')
- tap('min');rail();tap('mp');assert page.inner_text('#mp')=='▶'
- tap('mp');page.reload();page.wait_for_function('typeof readLive==="function"')
- assert page.inner_text('#ask')=='Off'
+ tap('open');more();choice('All controls');shot('controls');tap('hintPrefs');shot('prefs');choice('Agreement only');tap('back')
+ tap('min');rail();tap('open');more();choice('Pause recording');rail();assert page.inner_text('#ask')=='Resume'
+ tap('ask');page.reload();page.wait_for_function('typeof readLive==="function"')
+ assert page.inner_text('#ask')=='Hint'
  assert not errors,errors
  print('Rail touch, opt-in, real engines, timeout, dismissal, turn, source, minimize/restore, pause, session reset passed')

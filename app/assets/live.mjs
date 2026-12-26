@@ -34,7 +34,7 @@ function decorate(){
  for(const id of Object.keys(names)){const b=$(id);b.hidden=!ui.items.includes(id);b.dataset.name=names[id]}
  for(const id of ui.items)bar.append($(id));
  bar.classList.toggle('horizontal',ui.axis==='Horizontal');
- txt('visibility',cfg.arrows?'↗':'⊘');
+ txt('mp',paused?'Play':'Pause');txt('visibility',cfg.arrows?'↗':'⊘');
  cmd('layout',ui);activity();
 }
 globalThis.orientRail=wide=>$('rail').classList.toggle('horizontal',wide);
@@ -48,28 +48,34 @@ function feedback(text){cmd('toast',{text});txt('note',text)}
 function requestHint(){
  if(paused){feedback('Resume tracking first');return}
  if(!cfg.silent){feedback('Continuous analysis is on');return}
- if(!enabled){enableSheet();return}
- if(!active){feedback('No verified board. Open ••• to find it.');return}
+ if(!active){findHelp();return}
  if(!tracker.game){turnSheet();return}
+ if(!enabled){enableSheet();return}
  if(hint||awaiting){conceal();show();return}
  if(planned||status==='No agreement'){reveal();return}
  awaiting=true;key='';analyze();
 }
 function rail(){
  const t=active&&!paused?tracker.game?.turn():null;
- txt('who',t?t.toUpperCase():'?');$('who').dataset.side=t||'?';
+ txt('who',paused?'Paused':!active?'Find':t?(t==='w'?'White':'Black'):'Turn?');$('who').dataset.side=t||'?';
  $('who').setAttribute('aria-label',(t?(t==='w'?'White':'Black')+' to move':'Turn unknown')+'. Correct turn');
- const label=paused?'Off':!cfg.silent?'Auto':!enabled?'Off':awaiting?'Wait':hint?'Hide':'Hint';
+ const label=paused?'Resume':!cfg.silent?'Auto':awaiting?'Wait':hint?'Clear':'Hint';
  txt('ask',label);$('ask').className=hint?'shown':!paused&&(enabled||!cfg.silent)?'ready':'';
  $('ask').setAttribute('aria-label',!enabled?'Enable hints':hint?'Hide hint':'Hint · '+sources[cfg.source]);
  $('mp').setAttribute('aria-label',paused?'Resume tracking':'Pause tracking');
- txt('hintPrefs',enabled?sources[cfg.source]:'Hints · Off');
+ txt('hintPrefs','Hint settings · '+sources[cfg.source]);
  $('hint').hidden=!enabled||!cfg.silent;
- txt('silent',cfg.silent?'Tracking':'Continuous');setSignal();
+ txt('silent','Change mode');setSignal();
 }
 function enableSheet(){
- sheet('Enable hints?', [['Enable · '+sources[cfg.source],()=>{enabled=true;cfg.silent=true;update();show()}],['Choose source',hintSettings],['Keep off',()=>{}]]);
- txt('msg','Optional for this session. Tap Hint afterwards to see a move for '+cfg.seconds+' seconds.');
+ sheet('Show a hint?',Object.entries(sources).sort(([a],[b])=>Number(b===cfg.source)-Number(a===cfg.source)).map(([id,title])=>[title,()=>{
+    cfg.source=id;enabled=true;cfg.silent=true;update();requestHint();
+  }]));
+ const help=['Strongest move','Human-style move','Show both suggestions','Only if both choose the same move'];
+ for(const b of $('choices').children){
+  b.dataset.explain=help[Object.values(sources).indexOf(b.textContent)];
+ }
+ txt('msg','Choose who suggests the move. Arrows hide after '+cfg.seconds+' seconds. Tap Hint again to repeat.');
 }
 function turnSheet(){
  sheet('Who moves next?', [['White to move',()=>liveTurn('w')],['Black to move',()=>liveTurn('b')]]);
@@ -200,7 +206,7 @@ function size(n){
  kind=n;$('full').hidden=$('head').hidden=n!==0;$('rail').hidden=n!==1;$('bubble').hidden=n!==2;$('edge').hidden=n!==3;
  document.body.className=['','rail','tiny','edge'][n];cmd('size',{n});if(n===0)$('full').scrollTop=0;activity();
 }
-function pause(){paused=!paused;cmd('pause',{on:paused});clearLive(false);txt('pause',paused?'Resume':'Pause');txt('mp',paused?'▶':'Ⅱ');message(paused?'Paused':'Looking for board…')}
+function pause(){paused=!paused;cmd('pause',{on:paused});clearLive(false);txt('pause',paused?'Resume':'Pause');txt('mp',paused?'Play':'Pause');message(paused?'Paused':'Looking for board…')}
 for(const id of ['head','rail','bubble','edge']){
  const v=$(id);let x,y,moved=false;
  v.onpointerdown=e=>{if(id==='head'&&e.target.closest('button'))return;x=e.screenX;y=e.screenY;moved=false;cmd('down')};
@@ -211,12 +217,22 @@ for(const id of ['head','rail','bubble','edge']){
  v.addEventListener('click',e=>{if(moved){e.stopImmediatePropagation();e.preventDefault();moved=false}},true);
  v.onpointercancel=()=>{x=null};v.oncontextmenu=e=>e.preventDefault();
 }
-click('min',()=>size(1));click('open',()=>{page('Analysis');size(0)});click('fold',()=>size(2));
+click('min',()=>size(1));click('open',quickMenu);click('fold',()=>size(2));
 for(const id of ['bubble','edge'])click(id,()=>size(1));
-click('ask',()=>{if(!cfg.silent){cfg.silent=true;enabled=false;update();show()}else requestHint()});
-click('who',turnSheet);click('hintPrefs',hintSettings);
+function findHelp(){
+ sheet('Find your board', [['Scan again',()=>$('find').click()],['Mark board by hand',()=>$('select').click()]]);
+ txt('msg','Open a full chessboard and keep all four corners visible.');
+}
+function quickMenu(){
+ const summary=paused?'Recording paused':!active?'Looking for a board':!tracker.game?'Choose whose turn it is':(tracker.game.turn()==='w'?'White':'Black')+' to move';
+ sheet(summary,[[paused?'Resume recording':'Pause recording',pause],['Find board',findHelp],['Change turn',()=>active?turnSheet():findHelp()],['Hint settings',hintSettings],['All controls',()=>{page('Analysis');size(0)}],['Stop recording',()=>$('exit').click()]]);
+ txt('msg',paused?'Screen sharing is still on.':cfg.silent?'Moves save automatically. Tap Hint for help.':'Automatic arrows are on.');
+ $('choices').className='quick';$('choices').lastChild.className='stopAction';
+}
+click('ask',()=>{if(paused)pause();else if(!cfg.silent)$('silent').click();else requestHint()});
+click('who',()=>paused?pause():active?turnSheet():findHelp());click('hintPrefs',hintSettings);
 click('pin',()=>{pinned=!pinned;txt('pin',pinned?'◆':'◇');update()});
-click('exit',()=>sheet('Stop sharing?', [['Stop overlay',()=>cmd('stop')],['Cancel',()=>{}]]));
+click('exit',()=>sheet('Stop screen sharing?', [['Save and stop',()=>cmd('stop')],['Cancel',()=>{}]]));
 for(const id of ['pause','mp'])click(id,pause);
 for(const id of ['find','select'])click(id,()=>{if(paused)pause();clearLive(true);message('Looking for board…');size(1);cmd(id)});
 for(const s of ['w','b'])click(s,()=>liveTurn(s));

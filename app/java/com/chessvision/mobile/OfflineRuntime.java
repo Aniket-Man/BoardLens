@@ -23,6 +23,7 @@ final class OfflineRuntime {
     private final Ui ui;
     interface Ui {
         default void startCapture(){}
+        default void endCapture(){}
         default void overlay(String raw){}
     }
     OfflineRuntime(Context context,WebView view,String entry,Ui ui){
@@ -106,6 +107,8 @@ final class OfflineRuntime {
         handler.post(()->{if(!destroyed && view!=null)view.evaluateJavascript(js,null);});
     }
     public final class Bridge{
+        @JavascriptInterface public boolean isSharing(){return LiveOverlayService.sharing;}
+        @JavascriptInterface public void endCapture(){handler.post(()->{if(!destroyed)ui.endCapture();});}
         @JavascriptInterface public void startCapture(){handler.post(()->{if(!destroyed)ui.startCapture();});}
         @JavascriptInterface public void overlay(String raw){
             if(raw==null||raw.length()>196608)return;

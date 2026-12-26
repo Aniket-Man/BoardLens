@@ -25,11 +25,14 @@ export function setupHome(state,back,redraw){
  main.append(train,insights);
  const pages={Home:home,Games:history,Training:train,Insights:insights,Settings:prefs,Practice:practice,Analysis:review};
  const nav=make('nav');document.body.append(nav);
- Object.keys(pages).slice(0,5).forEach((key,i)=>{
-  const b=btn('',()=>go(key));b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+paths[[0,2,1,3,4][i]]+'"/></svg>'+key;nav.append(b)
+ const tabs=['Home','Games','Training'];
+ const labelFor=k=>({Training:'Puzzles',Analysis:'Game review',Practice:'Play offline'}[k]||k);
+ const backButton=btn('‹ Back',()=>window.boardLensBack()); document.querySelector('header').prepend(backButton);
+ tabs.forEach((key,i)=>{
+  const b=btn('',()=>go(key));b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+paths[[0,2,1,3,4][i]]+'"/></svg>'+labelFor(key);nav.append(b)
  });
  let all=[],timer,epoch=0;
- const engine=new Backends(),say=t=>make('p',t,'sub'),group=(...items)=>{const box=make('div','','tools');box.append(...items);return box};
+ const engine=new Backends(null),say=t=>make('p',t,'sub'),group=(...items)=>{const box=make('div','','tools');box.append(...items);return box};
  const choice=(items,value,fn)=>{const el=make('select');items.forEach(([v,t])=>el.add(new Option(t,v)));el.value=value;el.onchange=()=>fn(el.value);return el};
  const sidePicker=(side,fn)=>choice([['w','I played White'],['b','I played Black']],side,fn);
  const side=r=>r.meta.side||r.side||'w',name=r=>r.initial===start?opening(r.line):'Partial game';
@@ -51,8 +54,8 @@ export function setupHome(state,back,redraw){
   target.replaceChildren();const list=all.filter(r=>(name(r)+' '+r.label+' '+r.line+' '+(r.assist?'assisted':'independent')).toLowerCase().includes(query.toLowerCase())).slice(0,limit);
   for(const r of list){
    const b=btn('',()=>open(r),'game'),title=make('div',name(r));
-   title.append(make('span',r.label),make('span',(r.meta.result||r.result)+' · '+r.line.split(' ').length+' plies · '+avg(mine(r))+(r.assist?' · Assisted':'')));
-   b.append(thumbnail(r.fen||restore(r).fen),title,make('i','›'));target.append(b)
+   title.append(make('span',r.label),make('span',(r.meta.result||r.result)+' · '+Math.ceil(r.line.split(' ').length/2)+(r.line.split(' ').length<=2?' move · ':' moves · ')+(mine(r).length?avg(mine(r)):'Not reviewed')+(r.assist?' · Assisted':'')));
+   b.append(thumbnail(r.fen||restore(r).fen),title,make('i','Review ›'));target.append(b)
   }
   if(!list.length)target.append(say('No matching games yet. Play offline or import a PGN.'))
  }
@@ -67,7 +70,7 @@ export function setupHome(state,back,redraw){
     localStorage.removeItem('track7Import');saveGame(g,'Import','w');await refresh()
    }catch{msg.textContent='Check the PGN and try again.'}
   });
-  history.replaceChildren(field,area,group(imp,btn('Training',()=>go('Training'))),msg,list);cards(list,Infinity)
+  history.replaceChildren(field,area,group(imp,btn('My stats',()=>go('Insights'))),msg,list);cards(list,Infinity)
  }
  function analyze(index){
   const r=selected,moves=r.moves;let n=index??moves.length;
@@ -97,14 +100,14 @@ export function setupHome(state,back,redraw){
    Array.from(list.children).forEach((b,j)=>b.classList.toggle('seen',n===j+1))
   }
   function summary(){
-   const a=rows(r);info.textContent='Estimated accuracy · White '+avg(a.filter(x=>x.side==='w'))+' · Black '+avg(a.filter(x=>x.side==='b'))+' · '+a.length+'/'+moves.length;
+   const a=rows(r);info.textContent=!a.length?'Choose your colour, then tap Analyse game.':'Estimated accuracy · White '+avg(a.filter(x=>x.side==='w'))+' · Black '+avg(a.filter(x=>x.side==='b'))+' · '+a.length+'/'+moves.length;
    graph.replaceChildren();
    r.stats.forEach((q,i)=>{if(!q)return;const b=btn('',()=>seek(i+1));b.style.setProperty('--p',(50+47*Math.tanh(q.after/400))+'%');b.title=fmt(q.after);graph.append(b);
     const tag=list.children[i].lastChild;tag.textContent=q.label+'   '+fmt(q.after);tag.style.color=q.loss>=.2?'#ff8181':q.loss>=.1?'#ffb775':q.loss>=.05?'#f8da79':'#80eac2'
    });seek(n)
   }
   moves.forEach((m,i)=>{const b=btn(m.before.split(' ')[5]+(m.color==='w'?'. ':'… ')+m.san,()=>seek(i+1));b.append(make('span','›'));list.append(b)});
-  const grade=btn('Analyse moves',async()=>{
+  const grade=btn('Analyse game',async()=>{
    if(grade.dataset.busy){run++;grade.dataset.busy='';grade.textContent='Resume';level.disabled=false;return}
    const token=++run;grade.dataset.busy='1';level.disabled=true;
    try{
@@ -114,10 +117,15 @@ export function setupHome(state,back,redraw){
      const q=await evaluate(engine,moves,i,+level.value);if(token!==run)return;
      r.stats[i]=q;await store('eval:'+r.id,{key:'eval:'+r.id,line:r.line,stats:r.stats});summary()
     }
-    grade.textContent='Review complete'
+    grade.textContent='Review complete';grade.disabled=true; jump.hidden=!mistakes().length; if(!jump.hidden)jump.click()
    }catch(e){grade.textContent='Resume';info.textContent=e.message}
    finally{if(token===run){grade.dataset.busy='';level.disabled=false}}
   },'primary');
+  const mistakes=()=>r.stats.flatMap((q,i)=>q?.side===side(r)&&q.loss>=.05?[i+1]:[]);
+  const jump=btn('Next mistake',()=>{const a=mistakes();if(a.length)seek(a.find(x=>x>n)||a[0])});
+  jump.hidden=!mistakes().length;
+  const options=make('details');options.append(make('summary','Analysis settings and game details'));
+  level.onchange=()=>{localStorage.depth7=level.value;grade.disabled=false;grade.textContent='Analyse again'};
   const correction=btn('Save edited copy',async()=>{
    try{const g=new Chess();g.loadPgn(pgn.value);if(!g.history().length)throw Error();
    if(all.some(x=>x.pgn===g.pgn())){info.textContent='Already saved';return}
@@ -128,8 +136,13 @@ export function setupHome(state,back,redraw){
    if(remove.textContent==='Delete game'){remove.textContent='Confirm delete';return}
    run++;await Promise.all([r.id,'meta:'+r.id,'eval:'+r.id].map(k=>store(k,null)));go('Games')
   });
-  const auto=btn('Play',()=>{if(timer){clearInterval(timer);timer=null;auto.textContent='Play';return}if(n===moves.length)seek(0);auto.textContent='Stop';timer=setInterval(()=>{seek(n+1);if(n===moves.length)auto.click()},1250)});
-  review.replaceChildren(group(btn('‹ Games',()=>go('Games')),score),board,meter,caption,group(btn('‹ Prev',()=>seek(n-1)),auto,btn('Next ›',()=>seek(n+1))),detail,graph,info,group(level,grade),group(sidePicker(side(r),v=>{r.meta.side=v;save(r)}),choice(['*','1-0','0-1','½–½'].map(x=>[x,x]),r.meta.result||r.result,v=>{r.meta.result=v;save(r)})),group(btn('Practice here',()=>practiceAt(n?moves[n-1].after:moves[0].before)),btn('PGN',()=>{pgn.hidden=!pgn.hidden;correction.hidden=pgn.hidden;pgn.select()})),pgn,correction,list,remove);summary()
+  const auto=btn('Replay moves',()=>{if(timer){clearInterval(timer);timer=null;auto.textContent='Replay moves';return}if(n===moves.length)seek(0);auto.textContent='Stop';timer=setInterval(()=>{seek(n+1);if(n===moves.length)auto.click()},1250)});
+  const player=sidePicker(side(r),v=>{r.meta.side=v;save(r);jump.hidden=!mistakes().length});
+  player.setAttribute('aria-label','Which side did you play?');
+  options.append(say('Analysis speed and game result'),group(level,choice(['*','1-0','0-1','½–½'].map(x=>[x,x==='*'?'Result unknown':x]),r.meta.result||r.result,v=>{r.meta.result=v;save(r)})),group(btn('Practice here',()=>practiceAt(n?moves[n-1].after:moves[0].before)),btn('Edit PGN',()=>{pgn.hidden=!pgn.hidden;correction.hidden=pgn.hidden;pgn.select()})),pgn,correction,remove);
+  if(rows(r).length===moves.length){grade.textContent='Reviewed';grade.disabled=true}
+  else if(rows(r).length)grade.textContent='Resume review';
+  review.replaceChildren(group(player,grade),info,board,meter,group(btn('‹ Prev',()=>seek(n-1)),score,btn('Next ›',()=>seek(n+1))),group(jump,auto),detail,graph,caption,options,make('h2','Moves'),list);summary()
  }
  function practiceAt(fen){state.reset(fen);go('Practice')}
  function puzzles(){
@@ -142,13 +155,13 @@ export function setupHome(state,back,redraw){
   });
   return [...found.values()].sort((a,b)=>a.due-b.due)
  }
- function training(){
+ function training(){solving=false;backButton.hidden=true;document.querySelector('header .crest').hidden=false;
   const a=puzzles(),due=a.filter(p=>p.due<=Date.now());
-  train.replaceChildren(make('h2',due.length+' due today'),say(a.length+' positions from your games. Review games and confirm your colour to add puzzles.'),btn('Review games',()=>go('Games')));
+  train.replaceChildren(make('h2',a.length?due.length+' ready to solve':'Learn from your games'),say(a.length?'Try the move you missed.':'Open a saved game, choose your colour and tap Analyse game. Clear mistakes become puzzles here.'),a.length?btn('Start puzzle',()=>exercise(a[0].r,a[0].i,true),'primary'):btn('Choose a game',()=>go('Games'),'primary'));
   for(const [j,p] of a.entries())train.append(btn('Puzzle '+(j+1)+'  ·  '+(p.due>Date.now()?new Date(p.due).toLocaleDateString():'Ready'),()=>exercise(p.r,p.i,true),'game'))
  }
  function exercise(r,i,scheduled){
-  if(page!=='Training')go('Training');
+  if(page!=='Training')go('Training');solving=true;backButton.hidden=false;document.querySelector('header .crest').hidden=true;
   const m=r.moves[i],q=r.stats[i],board=thumbnail(m.before),note=say('Tap a piece, then its destination.'),g=new Chess(m.before);
   let from='',done=false;board.classList.add('big');
   if(m.color==='b'){board.style.transform='rotate(180deg)';board.querySelectorAll('.piece').forEach(p=>p.style.transform='rotate(180deg)')}
@@ -180,11 +193,22 @@ export function setupHome(state,back,redraw){
   for(const t of new Set(games.map(name))){const g=games.filter(r=>name(r)===t);const finished=g.filter(r=>['1-0','0-1','½–½','1/2-1/2'].includes(r.meta.result||r.result)),won=finished.filter(r=>(r.meta.result||r.result)===(side(r)==='w'?'1-0':'0-1'));insights.append(say(t+' · '+g.length+' games · '+avg(g.flatMap(mine))+(finished.length?' · '+Math.round(100*won.length/finished.length)+'% wins':'')))}
   insights.append(btn('Train from mistakes',()=>go('Training'),'primary'))
  }
+ let solving=false;
+ window.boardLensBack=()=>{
+  if(guide.open){guide.close();return true}
+  if(page==='Home')return false;
+  if(solving){go('Training');return true}
+  go(['Analysis','Insights'].includes(page)?'Games':'Home');return true
+ };
  function go(name,index){
+  solving=false;
+  backButton.hidden=tabs.includes(name);
+  $('toSettings').hidden=name==='Settings';
+  document.querySelector('header .crest').hidden=!backButton.hidden;
   clearInterval(timer);timer=null;run++;page=name;document.body.dataset.screen=name;
   if(name!=='Practice')state.pause();
-  Object.entries(pages).forEach(([k,v],i)=>{v.hidden=k!==name;nav.children[i]?.classList.toggle('current',k===name)});
-  $('heading').textContent=name==='Home'?'BoardLens':name;
+  Object.entries(pages).forEach(([k,v],i)=>{v.hidden=k!==name;nav.children[i]?.classList.toggle('current',k===name||k==='Games'&&['Insights','Analysis'].includes(name))});
+  $('heading').textContent=name==='Home'?'BoardLens':labelFor(name);
   if(name==='Home'||name==='Games')refresh().catch(()=>{(name==='Home'?$('recent'):history).textContent='Storage unavailable'});
   if(name==='Analysis')analyze(index);
   if(name==='Training')training();
@@ -195,7 +219,7 @@ export function setupHome(state,back,redraw){
  }
  const guide=$('lesson');
  function lesson(i){
-  const steps=[['Share the board','Tap Start overlay, allow floating controls, then choose Entire screen. Use permitted practice or game review.'],['Place the rail','Drag to either edge. W or B corrects the turn. Tap ••• for controls. Minus folds to a knight. Tap the knight to restore.'],['Ask for a hint','Tracking starts with hints off. Tap Off to enable them, then Hint to reveal a move. Use × in Controls to stop screen sharing.']];
+  const steps=[['Record a game','Tap Record game. Allow floating controls, share your entire screen, then open the chessboard. Keep private information off screen.'],['Ask for help','Tap Hint and choose an engine. The arrow disappears by itself. Tap the turn to correct it. Hide shrinks the controls to a knight.'],['Review your moves','Tap Menu → Stop recording → Save and stop. In Games, open your game, choose your colour and tap Analyse game.']];
   guide.replaceChildren(make('small','QUICK START   '+(i+1)+' / 3'),make('h2',steps[i][0]),make('p',steps[i][1],'sub'));
   const row=make('div','','buttons');row.append(btn(i?'Back':'Skip',()=>i?lesson(i-1):guide.close()),btn(i===2?'Got it':'Next',()=>i===2?guide.close():lesson(i+1),'primary'));guide.append(row);
   if(!guide.open)guide.showModal();
@@ -207,6 +231,28 @@ export function setupHome(state,back,redraw){
  for(const k of ['previous','record'])try{const r=JSON.parse(localStorage.getItem(k));if(r?.pgn){const g=new Chess();g.loadPgn(r.pgn);saveGame(g,'Overlay','w')}}catch{}
  localStorage.migrated7='1'
  }
- go('Home');if(!localStorage.intro6)lesson(0);
+ $('toPuzzles').onclick=()=>go('Training');
+ $('how').onclick=()=>lesson(0);
+ const native=globalThis.ChessVisionNative;
+ let sharing=false;
+ function sync(){
+  const on=!!native?.isSharing?.();
+  if(on===sharing)return;
+  sharing=on;
+  $('liveState').textContent=on?'SCREEN SHARING ON':'FROM ANOTHER APP';
+  $('liveTitle').textContent=on?'Open your chessboard':'Record a chess game';
+  $('liveHelp').textContent=on?'Keep the whole board visible. Recognised moves are saved in Games.':'Share your screen, then open your chessboard. BoardLens saves the moves on this phone.';
+  $('live').textContent=on?'Stop recording':'Record game';
+  $('live').classList.toggle('stop',on);
+  if(!on)refresh()
+ }
+ $('live').onclick=()=>{
+  sync();
+  if(sharing){native.endCapture();return}
+  state.pause();native?.startCapture?.()
+ };
+ setInterval(()=>{if(!document.hidden)sync()},800);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){sync();if(page==='Home'||page==='Games')refresh()}});
+ go('Home');sync();
  return ()=>{if(guide.open)guide.close();go('Practice')};
 }

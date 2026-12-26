@@ -106,7 +106,7 @@ public final class LiveOverlayService extends Service implements OfflineRuntime.
             Rect bounds=screen();
             configure(bounds.width(),bounds.height(),imageHandler);
             android.util.Log.i("ChessVision","Live Overlay and screen capture started");
-            ui.postDelayed(expire,700);
+            sharing=true;ui.postDelayed(expire,700);
         }catch(Exception | LinkageError e){
             android.util.Log.e("ChessVision","Live Overlay failed at "+stage,e);
             String detail=switch(stage){
@@ -254,7 +254,8 @@ public final class LiveOverlayService extends Service implements OfflineRuntime.
         windows.addView(root,layout);resize(1);
         web=new OfflineRuntime(this,view,"live.html",this);
     }
-    private int railCount=5,touch=44;
+    static volatile boolean sharing;
+    private int railCount=4,touch=44;
     private boolean leftHand,wide,dragging;
     private String axis="Auto";
     private android.animation.ValueAnimator dock;
@@ -420,6 +421,7 @@ public final class LiveOverlayService extends Service implements OfflineRuntime.
         if(web!=null&&!closed&&level>=10){web.trim();inference.execute(()->{if(detector!=null)try{detector.close();}catch(Exception ignored){}finally{detector=null;}});}
     }
     @Override public void onDestroy(){
+        sharing=false;
         closed=true;if(dock!=null)dock.cancel();ui.removeCallbacks(expire);ui.removeCallbacks(hideHint);
         if(reader!=null){reader.setOnImageAvailableListener(null,null);reader.close();}
         if(display!=null)display.release();

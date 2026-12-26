@@ -7,17 +7,19 @@ with sync_playwright() as p:
  errors=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.goto('http://127.0.0.1:18140/')
+ page.click('#how')
  for s in ['Next','Next','Got it']:page.get_by_text(s,exact=True).click()
  page.click('#toSettings')
  page.select_option('select[aria-label="Direction"]','Horizontal')
  page.click('[aria-label="Move Hint up"]')
+ page.click('[aria-label="Add Pause"]')
  page.click('[aria-label="Add Engine"]')
  page.click('[aria-label="Add Close"]')
  assert page.is_disabled('[aria-label="Add Arrows"]')
  page.click('#layoutEditor button')
- assert page.evaluate('JSON.parse(localStorage["boardlens.layout"]).items.join()')=='ask,who,mp,open,fold,engine'
+ assert page.evaluate('JSON.parse(localStorage["boardlens.layout"]).items.join()')=='ask,who,open,fold,mp,engine'
  page.screenshot(path='/tmp/settings6.png')
- page.click('#toPractice')
+ page.click('nav button:first-child');page.click('#toPractice')
  page.click('[data-square="e2"]');page.click('[data-square="e4"]')
  page.click('nav button:first-child')
  page.screenshot(path='/tmp/home6.png')
@@ -32,7 +34,7 @@ with sync_playwright() as p:
  assert page.locator('#rail button:visible').first.get_attribute('id')=='ask'
  page.screenshot(path='/tmp/horizontal6.png')
  page.tap('#open');page.set_viewport_size({'width':248,'height':380})
- page.click('#tabAppearance');page.click('#custom')
+ page.get_by_text('All controls',exact=True).click();page.click('#tabAppearance');page.click('#custom')
  page.click('[aria-label="Remove Engine"]')
  page.click('[aria-label="Remove Pause"]')
  page.click('[aria-label="Remove Turn"]')
