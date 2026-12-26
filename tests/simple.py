@@ -12,7 +12,7 @@ with sync_playwright() as p:
  page.goto('http://127.0.0.1:18140/')
  page.wait_for_selector('nav')
  shot('home')
- tap('#how');tap('#lesson button');tap('#toPractice');tap('[data-square="e2"]');tap('[data-square="e4"]');tap('nav button')
+ tap('#how');tap('#lesson button');tap('#toPractice');tap('#board [data-square="e2"]');tap('#board [data-square="e4"]');tap('nav button')
  page.wait_for_selector('#recent .game')
  shot('recent');tap('#recent .game')
  shot('review');tap('#reviewPane .primary');page.wait_for_function("document.querySelector('#reviewPane .primary').disabled")

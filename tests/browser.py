@@ -15,10 +15,10 @@ with sync_playwright() as p:
     expect(page.locator('#board .target')).to_have_count(0)
     page.locator('#fast').check()
     def load(text):
-        page.locator('details:not(#practiceOptions) summary').click() if not page.locator('#importBox').is_visible() else None
+        page.locator('#practice details:not(#practiceOptions) summary').click() if not page.locator('#importBox').is_visible() else None
         page.locator('#importBox').fill(text);page.locator('#load').click()
         expect(page.locator('#importStatus')).to_contain_text('Position loaded')
-        page.locator('details:not(#practiceOptions) summary').click()
+        page.locator('#practice details:not(#practiceOptions) summary').click()
     for mode,expected in [('maia','e3'),('scratch','Nf3'),('stockfish',None),('hybrid',None),('mix',None)]:
         load(FIXTURE)
         page.locator('#mode').select_option(mode)

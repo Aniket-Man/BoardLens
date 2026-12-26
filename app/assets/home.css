@@ -74,3 +74,37 @@ summary{padding:14px 0;cursor:pointer;color:#bfeedd;font-size:14px}
 #reviewPane .coach{margin:10px 0}
 #reviewPane h2{margin:18px 0 8px}
 @media(max-width:370px){header h1{font-size:17px}header button{font-size:12px}#reviewPane .tools>*{padding:6px 8px}}
+main{max-width:600px!important;padding:16px 16px 104px!important}
+header #toSettings{margin-left:auto}
+header h1{letter-spacing:-.5px}
+#home .hero{background:transparent;border:0;padding:16px 0 0}
+#home .hero h2{font-size:clamp(23px,6.5vw,32px);line-height:1.22}
+#home .hero p,.sub,.game span{color:var(--mute)}
+#home .hero button.primary,.primary{background:var(--acid);color:#11221b}
+#home .homePair{display:block;margin:8px 0 20px}
+#home .homePair button,.game{display:flex;align-items:center;gap:14px;width:100%;border:0;border-radius:0;border-bottom:1px solid var(--edge);background:none;color:var(--text);padding:14px 0;margin:0;font-size:16px}
+#home .homePair button b{font-size:22px;line-height:1;margin:0;width:26px}
+#home .homePair button span{margin-left:auto;font-size:20px;color:var(--mute)}
+#practice .board-card,.panel{background:transparent;border:none;padding:0;border-radius:0}
+#practice .board-card,.miniBoard.big,#reviewPane .miniBoard.big{width:calc(100% + 32px);margin:10px -16px;max-width:none;border-radius:0}
+.miniBoard{grid-template-rows:repeat(8,1fr)}
+.miniBoard .square,.board .square{background:var(--pale)}
+.miniBoard .square.dark,.board .square.dark{background:var(--deep)}
+.square.last,.miniBoard .square.last,.board .square.selected,.miniBoard .square.selected{background:var(--trace)}
+html[data-targets=Off] .square.target:after,html[data-coords=false] .coord{display:none}
+html[data-targets=Rings] .square.target:after{background:none;border:2px solid #263d3699}
+html[data-pieces=Ink] .piece{filter:contrast(1.9) grayscale(1)}
+html[data-pieces=Shadow] .piece{filter:drop-shadow(0 3px 2px #0008)}
+html[data-pieces=Symbols] .piece{background:none;display:flex;align-items:center;justify-content:center;container-type:size}
+html[data-pieces=Symbols] .piece:before{content:attr(data-symbol);font:90cqw/1 serif;color:#17191f}
+html[data-pieces=Symbols] .piece[data-color=w]:before{color:white;-webkit-text-stroke:1px #111}
+#appearance .preview{width:150px;margin:auto}
+#appearance .option{justify-content:space-between;color:var(--text)}
+#appearance input{max-width:45%;height:32px}
+#appearance summary,#toSettings,#how,summary{color:var(--acid)}
+html[data-theme=AMOLED]{--base:#000;--panel:#101010}
+html[data-theme=Light]{color-scheme:light;--base:#fafaf8;--text:#142422;--mute:#465c5b;--panel:#eef2ee;--edge:#ccd5d3}
+html[data-theme=Light] :is(.tools button,input,select,button:not(.primary,.square),nav,.coach,.hero h2,#appearance select,#practice details,#reviewPane details,#evalList button,#games input){background:#edf2f2;color:#163932}
+html[data-theme=Light] :is(#home small,#how,#toSettings,summary,.game i,header h1,#appearance summary,.tools strong,.coach strong,.coach .sub){color:#14614d}
+html[data-theme=Light] nav .current{background:#beeade}
+@media(orientation:landscape) and (min-width:600px){#practice .board-card,.miniBoard.big,#reviewPane .miniBoard.big{max-width:min(80vh,100%);margin:auto}}

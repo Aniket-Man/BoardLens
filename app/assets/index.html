@@ -6,11 +6,11 @@
 <header><div class="crest"><img src="logo.png" width="44" style="border-radius:14px"></div><div><h1 id="heading">BoardLens</h1></div><button id="toSettings">Settings</button></header>
 <div id="home">
 <div class="hero"><small id="liveState">FROM ANOTHER APP</small><h2 id="liveTitle">Record a chess game</h2><p id="liveHelp">Share your screen, then open your chessboard. BoardLens saves the moves on this phone.</p><button class="primary" id="live">Record game</button><button id="how">How does it work?</button></div>
-<div class="homePair"><button id="toPractice"><b>♞</b>Play offline</button><button id="toPuzzles"><b>◇</b>Solve puzzles</button></div>
+<div class="homePair"><button id="toPractice"><b>♞</b>Play offline <span>›</span></button><button id="toPuzzles"><b>◇</b>Solve puzzles <span>›</span></button></div>
 <div class="hTitle"><h2>Recent games</h2><button id="toHistory">See all ›</button></div><div id="recent"></div>
 </div>
 <div id="games" hidden></div><div id="reviewPane" hidden></div>
-<div id="preferences" hidden><div class="panel"><h2>Floating controls</h2><p class="sub">Adjust the overlay here or while reviewing a board.</p><div id="layoutEditor"></div></div><button id="tour">Replay quick start</button></div>
+<div id="preferences" hidden><button id="notify">Enable puzzle notifications</button><details id="appearance"><summary>Board, pieces and sounds</summary></details><div class="panel"><h2>Floating controls</h2><p class="sub">Adjust the overlay here or while reviewing a board.</p><div id="layoutEditor"></div></div><button id="tour">Replay quick start</button></div>
 <div id="practice" hidden>
 <section class="board-card" aria-label="Chess game">
 <div class="board-top"><strong id="turn">White to move</strong><button id="flip" type="button" aria-label="Flip board">↕ Flip</button></div>

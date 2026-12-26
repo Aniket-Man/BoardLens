@@ -20,7 +20,7 @@ with sync_playwright() as p:
  assert page.evaluate('JSON.parse(localStorage["boardlens.layout"]).items.join()')=='ask,who,open,fold,mp,engine'
  page.screenshot(path='/tmp/settings6.png')
  page.click('nav button:first-child');page.click('#toPractice')
- page.click('[data-square="e2"]');page.click('[data-square="e4"]')
+ page.click('#board [data-square="e2"]');page.click('#board [data-square="e4"]')
  page.click('nav button:first-child')
  page.screenshot(path='/tmp/home6.png')
  page.click('nav button:nth-child(2)');page.click('#games .game')

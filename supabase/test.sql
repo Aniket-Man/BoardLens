@@ -1,0 +1,10 @@
+begin;
+insert into auth.users(id) values ('00000000-0000-4000-8000-000000000001'),('00000000-0000-4000-8000-000000000002');
+set local role authenticated;
+set local request.jwt.claim.sub='00000000-0000-4000-8000-000000000001';
+insert into public.player_records(kind,record_id,payload) values ('level','test','{"rating":1000}');
+update public.player_records set payload='{"rating":1016}' where record_id='test';
+do $$begin if (select count(*) from public.player_records where revision=2)<>1 then raise exception 'write failed';end if; end$$;
+set local request.jwt.claim.sub='00000000-0000-4000-8000-000000000002';
+select count(*) as other_player_visible,has_table_privilege('anon','public.player_records','SELECT') as guest_read from public.player_records;
+rollback;

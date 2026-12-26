@@ -6,6 +6,8 @@ trap 'kill $pid' EXIT
 sleep 1
 python tests/simple.py
 python tests/home.py
+python tests/training.py
+python tests/jobs.py
 python tests/rail.py
 python tests/check.py
 python tests/silent.py

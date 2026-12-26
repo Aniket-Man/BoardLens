@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 cat third_party/ort.aar.part-* > third_party/ort.aar
 echo "04a4617a9c797cf49225595e45b5546081cb34c86ac817581141577d3b7dbfe2  third_party/ort.aar" | sha256sum -c -
+test -s app/assets/packs/index.json || { echo 'Run python3 scripts/restore-packs.py BoardLens-0.9.0.apk'; exit 1; }
 SDK="${ANDROID_SDK_ROOT:-$(realpath ../android-sdk)}"
 BT="$SDK/build-tools/35.0.0"; API="$SDK/platforms/android-35/android.jar"
 out="$(pwd)/out"; tp="$(pwd)/third_party"; mkdir -p "$out/classes" "$out/dex"
@@ -25,8 +26,8 @@ if [[ ! -s $signer ]]; then
  keytool -genkeypair -keystore "$signer" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=ChessVision Android Test,O=ChessVision,C=IN" >/dev/null
  chmod 600 "$signer"
 fi
-"$BT/apksigner" sign --ks "$signer" --ks-pass pass:android --out "$out/BoardLens-0.8.0.apk" "$out/aligned.apk"
-"$BT/apksigner" verify --verbose --print-certs "$out/BoardLens-0.8.0.apk" > "$out/signature.txt"
-"$BT/zipalign" -c -P 16 4 "$out/BoardLens-0.8.0.apk"
-"$BT/aapt" dump badging "$out/BoardLens-0.8.0.apk" > "$out/manifest.txt"
-ls -lh "$out/BoardLens-0.8.0.apk"
+"$BT/apksigner" sign --ks "$signer" --ks-pass pass:android --out "$out/BoardLens-0.9.0.apk" "$out/aligned.apk"
+"$BT/apksigner" verify --verbose --print-certs "$out/BoardLens-0.9.0.apk" > "$out/signature.txt"
+"$BT/zipalign" -c -P 16 4 "$out/BoardLens-0.9.0.apk"
+"$BT/aapt" dump badging "$out/BoardLens-0.9.0.apk" > "$out/manifest.txt"
+ls -lh "$out/BoardLens-0.9.0.apk"

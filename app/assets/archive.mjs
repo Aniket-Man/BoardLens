@@ -20,7 +20,7 @@ export function saveGame(g,source,side,assist=false){
  if(same&&line===old.line&&(!assist||old.assist))return;
  const r={fen:g.fen(),source,initial,side:same?old.side:side,line,pgn,id:same?old.id:source+now+Math.random(),created:same?old.created:now,time:now,assist:!!(assist||same&&old.assist),result:g.isCheckmate()?g.turn()==='w'?'0-1':'1-0':g.isDraw()?'½–½':g.getHeaders().Result||'*'};
  localStorage.setItem(key,JSON.stringify(r));
- store(r.id,r).then(()=>localStorage.setItem('updated7',String(now))).catch(()=>{localStorage.removeItem(key);document.querySelector('#note,#heading').textContent='Archive unavailable · check storage'})
+ store(r.id,r).then(()=>{localStorage.setItem('updated7',String(now));globalThis.ChessVisionNative?.analyseLater?.()}).catch(()=>{localStorage.removeItem(key);document.querySelector('#note,#heading').textContent='Archive unavailable · check storage'})
 }
 export function restore(r){
  const g=new Chess();g.loadPgn(r.pgn);return {...r,g,moves:g.history({verbose:true}),fen:g.fen(),label:r.source+' · '+new Date(r.time).toLocaleDateString()}

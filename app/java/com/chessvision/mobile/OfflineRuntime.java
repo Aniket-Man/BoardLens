@@ -22,6 +22,8 @@ final class OfflineRuntime {
     private final ThreadPoolExecutor engine=new ThreadPoolExecutor(1,1,0L,TimeUnit.MILLISECONDS,new ArrayBlockingQueue<>(8));
     private final Ui ui;
     interface Ui {
+        default void notifications(){}
+        default void complete(int count,boolean retry){}
         default void startCapture(){}
         default void endCapture(){}
         default void overlay(String raw){}
@@ -107,6 +109,10 @@ final class OfflineRuntime {
         handler.post(()->{if(!destroyed && view!=null)view.evaluateJavascript(js,null);});
     }
     public final class Bridge{
+        @JavascriptInterface public void notifications(){handler.post(()->{if(!destroyed)ui.notifications();});}
+        @JavascriptInterface public void analyseLater(){AnalysisJob.schedule(context);}
+        @JavascriptInterface public boolean busy(){return LiveOverlayService.sharing||MainActivity.visible;}
+        @JavascriptInterface public void complete(int count,boolean retry){handler.post(()->{if(!destroyed)ui.complete(count,retry);});}
         @JavascriptInterface public boolean isSharing(){return LiveOverlayService.sharing;}
         @JavascriptInterface public void endCapture(){handler.post(()->{if(!destroyed)ui.endCapture();});}
         @JavascriptInterface public void startCapture(){handler.post(()->{if(!destroyed)ui.startCapture();});}

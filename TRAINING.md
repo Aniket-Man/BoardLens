@@ -1,0 +1,4 @@
+# BoardLens 0.9.0
+Run python3 scripts/restore-packs.py BoardLens-0.9.0.apk with the signed release before building. Use node scripts/check.mjs to replay all lines. The general library uses https://database.lichess.org/#puzzles (CC0). scripts/packs.py accepts the first 300000 rows including the CSV header plus the final data row (300001 lines). A newer snapshot will produce different puzzles.
+
+Games and training history stay local in this build. Background jobs wait while BoardLens is active or recording and can be delayed by Android. Open Settings to allow puzzle notifications. Select the correct side in game review before practising a mistake. General rating starts at 1000 and uses first attempts only. The database migration prepares a separate cloud service. Google account login and phone sync are pending.

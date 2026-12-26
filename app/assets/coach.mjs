@@ -36,5 +36,21 @@ export async function evaluate(engine,moves,i,level){
  label=sac&&best.depth>=12?'Brilliant !!':'Great !'
  }else if(loss>=.1&&best.score>160&&played.score<=20&&loss<.2)label='Miss ×';
  const san=variation(s.fen,[best.move]),theme=best.score>95000?'Forced mate':s.inCheck?'Escape check':san.includes('x')?'Capture':san.includes('+')?'Check':best.score<0?'Defence':'Improvement';
- return {loss,label,theme,level,side:m.color,before:best.score*sign,after:played.score*sign,cp:Math.max(0,best.score-played.score),depth:best.depth,best:best.move,san,pv:variation(s.fen,best.pv),reply:variation(s.fen,played.pv),second:second&&variation(s.fen,second.pv),puzzle:verified&&loss>=.1&&gap>.045&&second?.depth>=10&&best.score>-250,phase:i<16?'Opening':m.before.split(' ')[0].replace(/[^qrnbQRNB]/g,'').length<=5?'Endgame':'Middlegame'}
+ const solution=[best.move];
+ if(verified&&loss>=.1&&gap>.045&&second?.depth>=10&&best.score>-250){
+  const g=new Chess(s.fen);play(g,best.move);
+  for(let j=1;j<5&&best.pv?.[j+1]&&!g.isGameOver();j+=2){
+   play(g,best.pv[j]);if(g.isGameOver())break;
+   const position=snapshot(g.history({verbose:true}).concat([{before:g.fen()}]),j+1);
+   const main=await engine.stockfish(position,[]);
+   if(main.depth<10||main.move!==best.pv[j+1])break;
+   const alternatives=position.legal.filter(u=>u!==main.move);
+   if(alternatives.length){
+    const alt=await engine.stockfish(position,alternatives);
+    if(alt.depth<10||!(points(main.score)-points(alt.score)>.045))break
+   }
+   play(g,main.move);solution.push(best.pv[j],main.move)
+  }
+ }
+ return {solution,loss,label,theme,level,side:m.color,before:best.score*sign,after:played.score*sign,cp:Math.max(0,best.score-played.score),depth:best.depth,best:best.move,san,pv:variation(s.fen,best.pv),reply:variation(s.fen,played.pv),second:second&&variation(s.fen,second.pv),puzzle:verified&&loss>=.1&&gap>.045&&second?.depth>=10&&best.score>-250,phase:i<16?'Opening':m.before.split(' ')[0].replace(/[^qrnbQRNB]/g,'').length<=5?'Endgame':'Middlegame'}
 }

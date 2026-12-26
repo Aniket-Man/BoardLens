@@ -1,3 +1,5 @@
+import {trainer} from './trainer.mjs';
+import {board as thumbnail,appearance,sound} from './board.mjs';
 import {Backends} from './backends.mjs';
 import {saveGame,restore,store,start} from './archive.mjs';
 import {evaluate,fmt,opening,snapshot,code,play,variation} from './coach.mjs';
@@ -7,20 +9,10 @@ const $=id=>document.getElementById(id);
 const make=(name,text='',cls='')=>{const el=document.createElement(name);el.textContent=text;el.className=cls;return el};
 const btn=(label,run,cls='')=>{const b=make('button',label,cls);b.onclick=run;return b};
 const paths=['M3 10L12 3 21 10V21H15V14H9V21H3Z','M7 20H18L16 16H9L7 20ZM9 16L15 9 10 12 5 10 11 4 10 2Q22 4 16 16','M3 12A9 9 0 1 0 6 5L3 8M3 3V8H8M12 7V12L16 15','M4 20V12M12 20V4M20 20V9','M3 6H9M13 6H21M3 12H15M19 12H21M3 18H6M10 18H21M9 4V8H13V4ZM15 10V14H19V10ZM6 16V20H10V16Z'];
-function thumbnail(fen,m){
- const el=make('div','','miniBoard');const pieces='PNBRQKpnbrqk';
- const cells=fen.split(' ')[0].replaceAll('/','').replace(/[1-8]/g,n=>'.'.repeat(+n));
- for(const [i,c] of [...cells].entries()){
-  const sq=make('div','',(i%8+Math.floor(i/8))%2?'dark':'');
-  if(m&&[m.from,m.to].includes('abcdefgh'[i%8]+(8-Math.floor(i/8))))sq.classList.add('last');
-  if(c!=='.'){const icon=make('span','','piece');icon.style.backgroundPosition=pieces.indexOf(c)*100/11+'% center';sq.append(icon)}
-  el.append(sq);
- }
- return el;
-}
 export function setupHome(state,back,redraw){
  const main=document.querySelector('main'),home=$('home'),practice=$('practice'),history=$('games'),review=$('reviewPane'),prefs=$('preferences');
  let page='',selected=null,run=0;
+ appearance($('appearance'));
  const train=make('div'),insights=make('div');
  main.append(train,insights);
  const pages={Home:home,Games:history,Training:train,Insights:insights,Settings:prefs,Practice:practice,Analysis:review};
@@ -45,7 +37,7 @@ export function setupHome(state,back,redraw){
   all=data.filter(x=>x.pgn).sort((a,b)=>b.time-a.time).map(x=>{
    const extra=map.get(x.id)||{};return {...x,meta:extra.meta||{},stats:extra.stats||[],label:x.source+' · '+new Date(x.time).toLocaleString()}
   });
-  for(const r of all){const a=map.get('eval:'+r.id);if(a&&r.line.startsWith(a.line))r.stats=a.stats}
+  for(const r of all){const a=map.get('eval:'+r.id);if(a&&(r.line===a.line||r.line.startsWith(a.line+' ')))r.stats=a.stats}
   if(page==='Home')cards($('recent'),2);
   if(page==='Games')games();
  }
@@ -55,7 +47,7 @@ export function setupHome(state,back,redraw){
   for(const r of list){
    const b=btn('',()=>open(r),'game'),title=make('div',name(r));
    title.append(make('span',r.label),make('span',(r.meta.result||r.result)+' · '+Math.ceil(r.line.split(' ').length/2)+(r.line.split(' ').length<=2?' move · ':' moves · ')+(mine(r).length?avg(mine(r)):'Not reviewed')+(r.assist?' · Assisted':'')));
-   b.append(thumbnail(r.fen||restore(r).fen),title,make('i','Review ›'));target.append(b)
+   b.append(thumbnail(r.fen||restore(r).fen,null,true),title,make('i','Review ›'));target.append(b)
   }
   if(!list.length)target.append(say('No matching games yet. Play offline or import a PGN.'))
  }
@@ -79,7 +71,7 @@ export function setupHome(state,back,redraw){
   const meter=make('div','','meter'),caption=say('');
   const level=choice([[0,'Quick · D13'],[1,'Standard · D17'],[2,'Deep · D22']],localStorage.depth7||0,v=>localStorage.depth7=v);
   function seek(i){
-   n=Math.max(0,Math.min(i,moves.length));const m=moves[n-1],q=r.stats[n-1],grid=thumbnail(m?m.after:moves[0].before,m);
+   if(i!==n&&moves[i-1])sound(moves[i-1]);n=Math.max(0,Math.min(i,moves.length));const m=moves[n-1],q=r.stats[n-1],grid=thumbnail(m?m.after:moves[0].before,m);
    grid.classList.add('big');board.replaceChildren(grid);
    meter.style.setProperty('--adv',(50+48*Math.tanh((q?.after||0)/400))+'%');
    caption.textContent=q?('White perspective · '+fmt(q.after)+' · '+(q.loss*100).toFixed(1)+' points lost per 100'):'';
@@ -155,32 +147,11 @@ export function setupHome(state,back,redraw){
   });
   return [...found.values()].sort((a,b)=>a.due-b.due)
  }
- function training(){solving=false;backButton.hidden=true;document.querySelector('header .crest').hidden=false;
-  const a=puzzles(),due=a.filter(p=>p.due<=Date.now());
-  train.replaceChildren(make('h2',a.length?due.length+' ready to solve':'Learn from your games'),say(a.length?'Try the move you missed.':'Open a saved game, choose your colour and tap Analyse game. Clear mistakes become puzzles here.'),a.length?btn('Start puzzle',()=>exercise(a[0].r,a[0].i,true),'primary'):btn('Choose a game',()=>go('Games'),'primary'));
-  for(const [j,p] of a.entries())train.append(btn('Puzzle '+(j+1)+'  ·  '+(p.due>Date.now()?new Date(p.due).toLocaleDateString():'Ready'),()=>exercise(p.r,p.i,true),'game'))
- }
- function exercise(r,i,scheduled){
-  if(page!=='Training')go('Training');solving=true;backButton.hidden=false;document.querySelector('header .crest').hidden=true;
-  const m=r.moves[i],q=r.stats[i],board=thumbnail(m.before),note=say('Tap a piece, then its destination.'),g=new Chess(m.before);
-  let from='',done=false;board.classList.add('big');
-  if(m.color==='b'){board.style.transform='rotate(180deg)';board.querySelectorAll('.piece').forEach(p=>p.style.transform='rotate(180deg)')}
-  function finish(ok){
-   if(done)return;done=true;
-   if(scheduled){const streak=ok?(r.meta[i]?.streak||0)+1:0;r.meta[i]={streak,due:Date.now()+[10,1440,4320,10080,43200][Math.min(4,streak)]*60000};save(r)}
-   note.textContent=(ok?'Correct! ':'Solution · ')+q.pv+' · '+q.theme+' · You played '+m.san+' ('+fmt(q.before)+' → '+fmt(q.after)+')';
-   train.append(group(btn('Original game',()=>open(r,i+1)),btn('Play from here',()=>practiceAt(m.before)),btn('Next',()=>{const p=puzzles().find(x=>x.due<=Date.now()&&(x.r!==r||x.i!==i));if(p)exercise(p.r,p.i,true);else training()})))
-  }
-  Array.from(board.children).forEach((cell,j)=>cell.onclick=()=>{
-   if(done)return;const sq='abcdefgh'[j%8]+(8-Math.floor(j/8));
-   if(g.get(sq)?.color===m.color){from=sq;board.querySelector('.last')?.classList.remove('last');cell.classList.add('last');return}
-   const legal=g.moves({verbose:true}).filter(v=>v.from===from&&v.to===sq);
-   if(!legal.length){note.textContent='Select a legal move';return}
-   if(legal.length>1){note.replaceChildren(...legal.map(v=>btn(v.san,()=>finish(code(v)===q.best))));return}
-   finish(code(legal[0])===q.best)
-  });
-  train.replaceChildren(make('h2',m.color==='w'?'White to move':'Black to move'),board,note,group(btn('Reveal',()=>finish(false)),btn('All puzzles',training)));window.scrollTo(0,0)
- }
+ const solver=trainer({train,make,say,btn,group,choice,personal:puzzles,active:()=>page==='Training',
+  enter(){solving=true;backButton.hidden=false;document.querySelector('header .crest').hidden=true},
+  review(id,i){const r=all.find(r=>r.id===id);if(r)open(r,i+1);else go('Games')}});
+ function training(){solving=false;backButton.hidden=true;document.querySelector('header .crest').hidden=false;solver.menu()}
+ function exercise(r,i){if(page!=='Training')go('Training');const q=r.stats[i];solver.show({id:r.id+'/'+i,fen:r.moves[i].before,line:q.solution||[q.best],theme:q.theme,game:r.id,i})}
  function report(days=30){
   const games=all.filter(r=>r.time>Date.now()-days*86400000),a=games.flatMap(mine);
   insights.replaceChildren(choice([7,30,90].map(d=>[d,'Last '+d+' days']),days,v=>report(+v)),make('h2',avg(a)+' estimated accuracy'),say(games.length+' games · '+a.length+' reviewed moves · '+a.filter(q=>q.loss>=.2).length+' blunders'));
@@ -201,7 +172,7 @@ export function setupHome(state,back,redraw){
   go(['Analysis','Insights'].includes(page)?'Games':'Home');return true
  };
  function go(name,index){
-  solving=false;
+  solver.cancel();solving=false;
   backButton.hidden=tabs.includes(name);
   $('toSettings').hidden=name==='Settings';
   document.querySelector('header .crest').hidden=!backButton.hidden;
@@ -252,7 +223,8 @@ export function setupHome(state,back,redraw){
   state.pause();native?.startCapture?.()
  };
  setInterval(()=>{if(!document.hidden)sync()},800);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){sync();if(page==='Home'||page==='Games')refresh()}});
- go('Home');sync();
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){sync();if(page==='Training'&&!solving)refresh().then(training);if(page==='Home'||page==='Games')refresh()}});
+ $('notify').onclick=()=>window.ChessVisionNative?.notifications?.();
+ go('Home');sync();if(location.hash==='#training')refresh().then(()=>go('Training'));
  return ()=>{if(guide.open)guide.close();go('Practice')};
 }

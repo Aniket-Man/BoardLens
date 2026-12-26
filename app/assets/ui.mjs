@@ -1,3 +1,4 @@
+import {gestures,squares,sound} from './board.mjs';
 import {saveGame} from './archive.mjs';
 import {setupHome} from './home.mjs';
 import {Practice,code} from './core.mjs';
@@ -96,29 +97,9 @@ function render(){
   const active=new Set(selected?s.legal.filter(m=>m.startsWith(selected)).map(m=>m.slice(2,4)):[]);
   const renderKey=[s.fen,flipped,selected,state.canPlay()].join('|');
   if(renderKey!==renderedBoard){
-    renderedBoard=renderKey;const fragment=document.createDocumentFragment();
-    for(let i=0;i<8;i++)for(let j=0;j<8;j++){
-      const row=flipped?7-i:i,col=flipped?7-j:j, square='abcdefgh'[col]+(8-row);
-      const btn=document.createElement('button');
-      btn.type='button';btn.dataset.square=square;btn.className='square'+((row+col)%2?' dark':'');
-      const piece=state.game.get(square);
-      btn.setAttribute('aria-label',square+(piece?' '+(piece.color==='w'?'White ':'Black ')+names[parts.indexOf(piece.type.toUpperCase())]:' empty'));
-      if(s.last&&(s.last.from===square||s.last.to===square))btn.classList.add('last');
-      if(selected===square)btn.classList.add('selected');
-      if(active.has(square))btn.classList.add('target',...(piece?['capture']:[]));
-      if(piece){
-        const span=document.createElement('span');span.className='piece';
-        const letter=piece.color==='w'?piece.type.toUpperCase():piece.type;
-        span.style.backgroundPosition=(parts.indexOf(letter)*100/11)+'% center';
-        btn.append(span);
-      }
-      if(j===0||i===7){
-        if(j===0){const x=document.createElement('span');x.className='coord rank';x.textContent=square[1];btn.append(x);}
-        if(i===7){const x=document.createElement('span');x.className='coord file';x.textContent=square[0];btn.append(x);}
-      }
-      fragment.append(btn);
-    }
-    $('board').replaceChildren(fragment);
+    if(renderedBoard&&renderedBoard.split('|')[0]!==s.fen&&s.last&&document.body.dataset.screen==='Practice')sound(s.last);
+    renderedBoard=renderKey;
+    $('board').replaceChildren(squares(state.game,{flip:flipped,last:s.last,selected,targets:[...active],clickable:true}));
   }
   const name=s.turn==='w'?'White':'Black';
   $('turn').textContent=s.ended?(state.game.isCheckmate()?name+' checkmated':'Draw'):(name+' to move'+(s.inCheck?' · check':''));
@@ -135,8 +116,8 @@ function render(){
   $('moves').textContent=s.moves.length?s.moves.map((x,i)=>(i%2?'':(1+Math.floor(i/2))+'. ')+x).join(' '):'No moves yet';
   renderArrows(s);reference(s);
 }
-$('board').addEventListener('click',ev=>{
-  const q=ev.target.closest('button[data-square]')?.dataset.square;
+gestures($('board'),(q,from)=>{
+  if(from){if(state.game.get(from)?.color!==state.game.turn())return;selected=from}
   if(!q||state.canPlay()||state.game.isGameOver())return;
   const piece=state.game.get(q);
   if(piece?.color===state.game.turn()){selected=selected===q?'':q;render();return;}

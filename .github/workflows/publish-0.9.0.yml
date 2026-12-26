@@ -1,0 +1,27 @@
+name: Publish BoardLens 0.9.0
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [release/0.9.0.partaa]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check game logic
+        run: node --test tests/*.test.mjs
+      - name: Restore unchanged assets and verify the signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v0.8.0 --pattern BoardLens-0.8.0.apk
+          echo '4a797044538423e789f7b350dbdd051c752d8549a139da716ac5fbb782fb8135  BoardLens-0.8.0.apk' | sha256sum -c -
+          python3 release/assemble9.py
+          sha256sum -c SHA256SUMS
+          gh release create v0.9.0 BoardLens-0.9.0.apk SHA256SUMS --target "$GITHUB_SHA" --title "BoardLens 0.9.0" --notes "Offline training preview for ARM64 Android 10+. Includes 100,000 CC0 Lichess puzzles, game analysis jobs, hints, level history and custom boards. Google sign-in and cloud sync are not included. Android job timing and notifications still need device testing."
