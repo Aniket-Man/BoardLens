@@ -18,13 +18,13 @@ with sync_playwright() as p:
  if wrong:
   tap(wrong['from']);tap(wrong['to']);page.wait_for_timeout(750)
   assert page.get_by_text('Try again from the start.').is_visible()
- click('Hint');click('Hint');click('Restart')
+ click('Hint');assert page.locator('.hintSource').count()==1;click('Hint');assert page.locator('.hintArrow').count()==1;click('Restart');assert not page.locator('.hintArrow').count()
  page.reload();page.click('#toPuzzles');click('Continue puzzle')
  for u in d['line'][::2]:
   tap(u[:2]);tap(u[2:4])
   if len(u)==5:page.locator('p button').filter(has_text='='+u[4].upper()).click()
   page.wait_for_timeout(530)
- click('Next puzzle');click('Solve')
+ assert page.locator('.reward.assisted').count()==1;click('Next puzzle');click('Solve')
  page.get_by_text('Solution',exact=True).wait_for(timeout=20000)
  click('All puzzles');click('Start puzzle')
  assert not errors,errors

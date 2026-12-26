@@ -1,3 +1,4 @@
+import {hintLayer,resultPanel} from './feedback.mjs';
 import {goalStrip,poster} from './studio.mjs';
 import {board as preview} from './board.mjs';
 import {Chess} from './lib/chess.mjs';
@@ -70,7 +71,8 @@ export function trainer({train,make,say,btn,group,choice,enter,active,personal,r
   function draw(){
    Array.from(steps.children).forEach((e,i)=>e.classList.toggle('filled',done||i*2<step));
    const u=x.line[step],selected=hint?u?.slice(0,2):from;
-   board.replaceChildren(squares(g,{clickable:true,flip:x.fen.split(' ')[1]==='b',last,selected,targets:hint===2?[u.slice(2,4)]:from?g.moves({square:from,verbose:true}).map(m=>m.to):[]}))
+   board.replaceChildren(squares(g,{clickable:true,flip:x.fen.split(' ')[1]==='b',last,selected,targets:hint?[]:from?g.moves({square:from,verbose:true}).map(m=>m.to):[]}))
+   if(hint&&u)note.textContent=hintLayer(board,g,u,hint)
   }
   function reset(n=0){
    g=new Chess(x.fen);last=x.last;from='';hint=0;step=0;
@@ -83,14 +85,22 @@ export function trainer({train,make,say,btn,group,choice,enter,active,personal,r
   }
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   function finish(reveal){
-   done=true;draw();localStorage.removeItem('resume9');record(reveal?'shown':assisted?'assisted':'solved');
-   sound(reveal?'move':'finish');title.textContent=reveal?'Solution':assisted?'Solved with help':'Solved';
+   const before=progress(events);done=true;draw();localStorage.removeItem('resume9');record(reveal?'shown':assisted?'assisted':'solved');
+   title.textContent=reveal?'Solution':g.isCheckmate()?'Checkmate':'Puzzle complete';
+   if(!reveal){
+    note.before(resultPanel(make,before,progress(events),assisted,+localStorage.goal9||5));
+    setTimeout(()=>{if(valid())sound(assisted?'correct':'perfect')},g.isCheckmate()?490:315)
+   }
    note.textContent=g.history().join(' ')+' · '+x.theme.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/\b(short|long|veryLong|oneMove|crushing|advantage)\b/g,'').trim();
    tools.replaceChildren(btn('Next puzzle',async()=>{
     if(!x.game)return general();
     const p=progress(events),next=mine().find(y=>y.id!==x.id&&due(p,y.id)<=Date.now());
     if(next)show(next);else menu()
    },'primary'),btn('Retry',()=>show({...x,step:0,assisted:true})),btn('All puzzles',menu));
+   if(!reveal){
+    const line=make('details','','lineDetails');line.append(make('summary','Review solution'),note);tools.after(line);
+    requestAnimationFrame(()=>{if(valid()&&tools.firstChild.getBoundingClientRect().bottom>innerHeight)tools.firstChild.scrollIntoView({block:'nearest'})})
+   }
    if(x.game)tools.append(btn('Original game',()=>review(x.game,x.i)))
   }
   async function move(m){
@@ -108,15 +118,15 @@ export function trainer({train,make,say,btn,group,choice,enter,active,personal,r
   gestures(board,(sq,drag)=>{
    if(busy||done)return;
    if(drag)from=drag;
-   if(g.get(sq)?.color===g.turn()){from=sq;hint=0;draw();return}
+   if(g.get(sq)?.color===g.turn()){if(sq!==from){hint=0;note.textContent='Choose a destination.'}from=sq;draw();return}
    if(!from)return;
    const a=g.moves({square:from,verbose:true}).filter(m=>m.to===sq);
    if(a.length===1)move(a[0]);else if(a.length)note.replaceChildren(...a.map(m=>btn(m.san,()=>{note.textContent='';move(m)})));
    else note.textContent='Choose a legal destination.'
   });
   tools.append(btn('Hint',()=>{
-   if(busy)return;assisted=true;save();hint=Math.min(2,hint+1);from=x.line[step].slice(0,2);
-   note.textContent=hint===1?'Move the highlighted piece.':'Play '+x.line[step];draw()
+   if(busy)return;if(hint===2){hint=0;from='';note.textContent='Find the best move.';draw();return}assisted=true;save();hint++;from=x.line[step].slice(0,2);
+   sound('hint');draw()
   }),btn('Restart',()=>{if(!busy){reset();note.textContent='Try again.'}}),btn('Solve',async()=>{
    if(busy)return;busy=true;assisted=true;reset();note.textContent='Watch the line.';
    for(const u of x.line){await wait(580);if(!valid())return;last=play(g,u);sound(last);draw()}

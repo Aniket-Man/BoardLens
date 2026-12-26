@@ -1,3 +1,4 @@
+import {cue,prepare,playCue} from './cues.mjs';
 import {Chess} from './lib/chess.mjs';
 const colors={Garden:['eeeed2','769656'],Lake:['dfecf4','6994af'],Walnut:['f0d9b5','b58863'],Slate:['c2cad4','596679'],Lilac:['eee3ff','9076b7'],Mint:['dbf3e9','579784'],Clay:['ffebdf','bc7664'],Honey:['fff3c9','cf994d'],Frost:['fafafa','95a1ad'],Ocean:['cef1f5','417e8a'],Olive:['f1edc9','89894f'],Rose:['ffe3ef','ba7899']};
 export const prefs={board:'Garden',pieces:'Classic',sound:'Wood',volume:40,theme:'Dark',coords:true,targets:'Dots',input:'Both',motion:'Fast',haptic:false,light:'#eeeed2',dark:'#769656',accent:'#a6de72',highlight:'#dacf59',...JSON.parse(localStorage.visual1||'{}')};
@@ -9,13 +10,15 @@ export function apply(){
 }
 apply();matchMedia('(prefers-color-scheme: light)').addEventListener?.('change',apply);
 let audio;
+try{audio=new AudioContext();prepare(audio)}catch{}
 document.addEventListener('pointerdown',()=>{try{audio??=new AudioContext();if(audio.state==='suspended')audio.resume()}catch{}},{passive:true});
 export function sound(event){
  if(prefs.haptic)navigator.vibrate?.(event==='wrong'?55:12);
  if(!audio||prefs.sound==='Silent')return;
  const pitch={Wood:510,Classic:700,Soft:365,Modern:1000}[prefs.sound]||510;
- const type=typeof event==='string'?event:event?.san?.includes('#')?'mate':event?.promotion?'promotion':event?.san?.includes('+')?'check':event?.san?.startsWith('O')?'castle':event?.captured?'capture':'move';
- const tones={wrong:[.44,.31],correct:[1,1.33],castle:[.86,1],promotion:[.77,1,1.2],mate:[1,.8,.62],check:[.95,1.45],capture:[.48,1.12],finish:[.8,1,1.4],start:[1,.75]}[type]||[1];
+ if(playCue(audio,prefs,event))return;
+ const type=cue(event);
+ const tones={wrong:[.44,.31],correct:[1,1.33],castle:[.86,1],promotion:[.77,1,1.2],mate:[1,.8,.62],check:[.95,1.45],capture:[.48,1.12],perfect:[.8,1,1.4],start:[1,.75]}[type]||[1];
  tones.forEach((ratio,i)=>{
   const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*(type==='capture'?.024:.083);
   o.type=prefs.sound==='Soft'?'sine':'triangle';o.frequency.setValueAtTime(pitch*ratio,t);o.frequency.exponentialRampToValueAtTime(pitch*ratio*(type==='move'?.32:.75),t+.05);
@@ -86,6 +89,10 @@ export function appearance(host){
  };
  host.append(preview);
  field('board','Board',[...Object.keys(colors),'Custom']);field('pieces','Pieces',['Classic','Ink','Symbols','Shadow']);field('theme','App theme',['Dark','Light','AMOLED','Forest','Plum','Ocean','Cocoa','System']);
- field('sound','Move sounds',['Wood','Classic','Soft','Modern','Silent']);field('volume','Volume','range');field('input','Move pieces',['Both','Tap','Drag']);field('motion','Animation',['Fast','Smooth','Off']);field('coords','Coordinates','checkbox');field('targets','Legal moves',['Dots','Rings','Off']);field('haptic','Vibration','checkbox');
+ const demo=document.createElement('details');demo.innerHTML='<summary>Preview sounds</summary>';
+ for(const [type,label] of Object.entries({move:'Move',capture:'Capture',castle:'Castle',promotion:'Promotion',check:'Check',mate:'Checkmate',perfect:'Perfect solve',correct:'Assisted',wrong:'Mistake'})){
+  const button=document.createElement('button');button.textContent=label;button.onclick=()=>sound(type);demo.append(button)
+ }
+ field('sound','Move sounds',['Wood','Classic','Soft','Modern','Silent']);field('volume','Volume','range');host.append(demo);field('input','Move pieces',['Both','Tap','Drag']);field('motion','Animation',['Fast','Smooth','Off']);field('coords','Coordinates','checkbox');field('targets','Legal moves',['Dots','Rings','Off']);field('haptic','Vibration','checkbox');
  for(const [k,l] of [['light','Light squares'],['dark','Dark squares'],['highlight','Last move'],['accent','Accent']])field(k,l,'color')
 }
