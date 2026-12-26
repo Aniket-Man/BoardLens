@@ -108,3 +108,10 @@ html[data-theme=Light] :is(.tools button,input,select,button:not(.primary,.squar
 html[data-theme=Light] :is(#home small,#how,#toSettings,summary,.game i,header h1,#appearance summary,.tools strong,.coach strong,.coach .sub){color:#14614d}
 html[data-theme=Light] nav .current{background:#beeade}
 @media(orientation:landscape) and (min-width:600px){#practice .board-card,.miniBoard.big,#reviewPane .miniBoard.big{max-width:min(80vh,100%);margin:auto}}
+#account form{display:flex;flex-direction:column;gap:12px}
+#account label{display:block;font-size:14px}
+#account input{display:block;box-sizing:border-box;width:100%;margin-top:6px;height:48px;font-size:16px}
+#account h2,#account p{overflow-wrap:anywhere;margin:4px 0}
+#account button{min-height:46px}
+#account .link{background:none;color:var(--acid);border:0}
+#account [role=status]:empty{display:none}

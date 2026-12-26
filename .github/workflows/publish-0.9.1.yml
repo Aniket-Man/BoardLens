@@ -1,0 +1,27 @@
+name: Publish BoardLens 0.9.1
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [release/0.9.1.json]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check game logic
+        run: node --test tests/*.test.mjs
+      - name: Restore unchanged assets and verify the signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v0.9.0 --pattern BoardLens-0.9.0.apk
+          echo '9ce2e39ce151fb524dbb61650df77c728eb56dc5eecc088507e402b8a99cf5f3  BoardLens-0.9.0.apk' | sha256sum -c -
+          python3 release/assemble91.py
+          sha256sum -c SHA256SUMS
+          gh release create v0.9.1 BoardLens-0.9.1.apk SHA256SUMS --target "$GITHUB_SHA" --title "BoardLens 0.9.1" --prerelease --notes "Account preview. Guest library stays separate. Email confirmation and password recovery require OTP mail templates and a configured sender. Live delivery and Android sync have not been verified. Keep your local data."

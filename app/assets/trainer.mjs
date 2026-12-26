@@ -24,7 +24,7 @@ export function trainer({train,make,say,btn,group,choice,enter,active,personal,r
    train.append(say(list.filter(x=>due(p,x.id)<=Date.now()).length+' due · '+list.length+' saved'),btn('Practise mistakes',()=>show(list[0])));
    for(const [i,x] of list.entries())train.append(btn('Mistake '+(i+1)+' · '+(due(p,x.id)>Date.now()?'Review later':'Ready'),()=>show(x)))
   }else train.append(say('Your missed chances appear here after game analysis.'),btn('Review games',()=>review()));
-  const details=make('details');details.append(make('summary','Level history and daily goal'),choice([3,5,10,20].map(x=>[x,x+' puzzles a day']),goal,v=>{localStorage.goal9=v;menu()}));
+  const details=make('details');details.append(make('summary','Level history and daily goal'),choice([3,5,10,20].map(x=>[x,x+' puzzles a day']),goal,v=>{localStorage.goal9=v;if(localStorage.owner9)localStorage['changed:'+localStorage.owner9+':goal9']=Date.now();menu()}));
   bands.forEach((b,i)=>details.append(say(b+' · '+p.levels[i]+' clean solves')));train.append(details)
  }
  async function general(){

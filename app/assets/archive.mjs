@@ -1,14 +1,15 @@
 import {Chess} from './lib/chess.mjs';
 let db;
-export function store(key,value){
+export const owner=globalThis.localStorage?.owner9||'';
+export function store(key,value,fromCloud=false){
  return (db??=new Promise((ok,no)=>{
- const r=indexedDB.open('boardlens7',1);
+ const r=indexedDB.open('boardlens7'+owner,1);
  r.onupgradeneeded=()=>r.result.createObjectStore('library');
  r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)
  })).then(d=>new Promise((ok,no)=>{
  const tx=d.transaction('library',value===undefined?'readonly':'readwrite'),s=tx.objectStore('library');
  const r=value===undefined?key?s.get(key):s.getAll():value===null?s.delete(key):s.put(value,key);
- tx.oncomplete=()=>ok(r.result);tx.onabort=()=>no(tx.error)
+ tx.oncomplete=()=>{if(owner&&value!==undefined&&!fromCloud)localStorage["changed:"+owner+":"+key]=Date.now();ok(r.result)};tx.onabort=()=>no(tx.error)
  }))
 }
 export const start=new Chess().fen();

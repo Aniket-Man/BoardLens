@@ -21,6 +21,7 @@ final class OfflineRuntime {
     private final Map<String,Policy> policies=new HashMap<>();
     private final ThreadPoolExecutor engine=new ThreadPoolExecutor(1,1,0L,TimeUnit.MILLISECONDS,new ArrayBlockingQueue<>(8));
     private final Ui ui;
+    private final boolean account;
     interface Ui {
         default void notifications(){}
         default void complete(int count,boolean retry){}
@@ -29,7 +30,7 @@ final class OfflineRuntime {
         default void overlay(String raw){}
     }
     OfflineRuntime(Context context,WebView view,String entry,Ui ui){
-        this.context=context.getApplicationContext();this.view=view;this.ui=ui;
+        this.context=context.getApplicationContext();this.view=view;this.ui=ui;account=entry.startsWith("index.html");
         WebSettings s=view.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -43,6 +44,9 @@ final class OfflineRuntime {
             @Override public WebResourceResponse shouldInterceptRequest(WebView w, WebResourceRequest req){
                 try{
                     Uri u=req.getUrl();
+                    if(account&&"https".equals(u.getScheme())&&"qxbjysrfwcaecltmycxc.supabase.co".equals(u.getHost())
+                        &&u.getPort()==-1&&!req.isForMainFrame()&&u.getPath()!=null
+                        &&(u.getPath().startsWith("/auth/v1/")||u.getPath().equals("/rest/v1/player_records")))return null;
                     if(!allowed(u)||!"GET".equals(req.getMethod())) return absent();
                     String path=u.getPath().substring(1);
                     if(path.isEmpty()) path="index.html";
@@ -109,6 +113,8 @@ final class OfflineRuntime {
         handler.post(()->{if(!destroyed && view!=null)view.evaluateJavascript(js,null);});
     }
     public final class Bridge{
+        @JavascriptInterface public String readLogin(){return account?SessionVault.get(context):"";}
+        @JavascriptInterface public boolean saveLogin(String data){return account&&data!=null&&data.length()<8192&&SessionVault.set(context,data);}
         @JavascriptInterface public void notifications(){handler.post(()->{if(!destroyed)ui.notifications();});}
         @JavascriptInterface public void analyseLater(){AnalysisJob.schedule(context);}
         @JavascriptInterface public boolean busy(){return LiveOverlayService.sharing||MainActivity.visible;}

@@ -1,3 +1,4 @@
+import {account} from './account.mjs';
 import {trainer} from './trainer.mjs';
 import {board as thumbnail,appearance,sound} from './board.mjs';
 import {Backends} from './backends.mjs';
@@ -13,6 +14,7 @@ export function setupHome(state,back,redraw){
  const main=document.querySelector('main'),home=$('home'),practice=$('practice'),history=$('games'),review=$('reviewPane'),prefs=$('preferences');
  let page='',selected=null,run=0;
  appearance($('appearance'));
+ queueMicrotask(()=>account($('account'),refresh));
  const train=make('div'),insights=make('div');
  main.append(train,insights);
  const pages={Home:home,Games:history,Training:train,Insights:insights,Settings:prefs,Practice:practice,Analysis:review};
