@@ -1,3 +1,4 @@
+import {modelSettings,askCoach} from './localai.mjs';
 import {speech,focus,explain,lineFrames} from './mentor.mjs';
 import {goalStrip,poster} from './studio.mjs';
 import {progress} from './progress.mjs';
@@ -17,6 +18,7 @@ export function setupHome(state,back,redraw){
  const main=document.querySelector('main'),home=$('home'),practice=$('practice'),history=$('games'),review=$('reviewPane'),prefs=$('preferences');
  let page='',selected=null,run=0;
  poster($('forest'));
+ modelSettings($('aiDownload'));
  appearance($('appearance'));
  queueMicrotask(()=>account($('account'),refresh));
  const train=make('div'),insights=make('div');
@@ -110,7 +112,7 @@ export function setupHome(state,back,redraw){
     }
     const tabs=group(btn('Best line',()=>replay(q.pv,1)),btn('Played line',()=>replay(q.reply,1)));
     if(q.second)tabs.append(btn('Alternative',()=>replay(q.second,1)));
-    lines.append(tabs,label,controls);detail.append(lines);
+    lines.append(tabs,label,controls);detail.append(askCoach('Game review. '+q.phase+'. '+q.theme+'. '+q.label+'. '+explain(m,q)+' What should I look for before moving?'),lines);
     detail.append(group(btn('Retry',()=>exercise(r,n-1,false)),btn('Show best',()=>{const g=new Chess(m.before);const best=play(g,q.best);const el=thumbnail(g.fen(),best);el.classList.add('big');board.replaceChildren(el);msg.textContent='Best move · '+q.san}),btn('Maia',async()=>{
      try{const s=snapshot(moves,n-1),v=(await back.rank('maia',s))[0].move;msg.textContent='Maia 1500 · '+variation(s.fen,[v])+(v===q.best?' · Agrees with Stockfish':'')}catch{msg.textContent='Maia unavailable'}
     })),msg)
@@ -192,6 +194,7 @@ export function setupHome(state,back,redraw){
   if(plan.worst)actions.append(btn('Largest swing',()=>open(plan.worst.game,plan.worst.i+1)));
   else actions.append(btn('Review games',()=>go('Games'),'primary'));
   hero.after(actions);
+  if(plan.reviewed)actions.after(askCoach('Training plan. Across '+plan.reviewed+' moves, '+(lead?'the most frequent missed opportunity was '+lead.name+' ('+lead.count+' times).':'no major errors were found.')+' Give one concrete exercise.'));
   if(plan.ranked.length){
    const block=make('section','','patterns');block.append(make('h2','Patterns to review'),say('Your independent games · '+plan.reviewed+' moves analysed · '+plan.drills.length+' drills due'));
    for(const topic of plan.ranked.slice(0,5)){

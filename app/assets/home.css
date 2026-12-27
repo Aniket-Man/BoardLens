@@ -219,3 +219,10 @@ body #home button.coachLink,.insights>.mentor,.coach>.mentor,.solving>.mentor{wi
 @media(max-width:360px){.mentor img,.insights>.mentor img{width:66px;height:72px}.mentor{gap:10px}.mentor p{font-size:13px}}
 @media(max-width:360px){.insights>.mentor img{width:86px;height:94px}}
 @media(max-height:740px){body[data-screen=Analysis] header{margin-bottom:4px}body[data-screen=Analysis] main{padding-top:4px!important}body[data-screen=Analysis] #reviewPane .miniBoard.big{margin-top:4px;margin-bottom:4px}body[data-screen=Analysis] .mentor>div{padding-block:8px}}
+#aiDownload progress{width:100%;accent-color:var(--acid)}
+#aiDownload h2{margin:0}
+#aiDownload .tools{margin:8px 0 0}
+.aiTip{margin:10px 0}
+.aiTip button{width:100%;min-height:44px;font-weight:700}
+.aiTip p:not(:empty){padding:14px;border-radius:14px;background:var(--panel);font-size:15px;color:var(--text);line-height:1.5}
+.aiTip p:empty{display:none}

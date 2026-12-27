@@ -1,3 +1,4 @@
+import {askCoach} from './localai.mjs';
 import {speech,takeaway} from './mentor.mjs';
 import {hintLayer,resultPanel} from './feedback.mjs';
 import {goalStrip,poster} from './studio.mjs';
@@ -108,7 +109,8 @@ export function trainer({train,make,say,btn,group,choice,enter,active,personal,r
     const line=make('details','','lineDetails');line.append(make('summary','Review solution'),note);tools.after(line);
     requestAnimationFrame(()=>{if(valid()&&tools.firstChild.getBoundingClientRect().bottom>innerHeight)tools.firstChild.scrollIntoView({block:'nearest'})})
    }
-   tools.after(speech('Coach · Takeaway',takeaway(g.history({verbose:true}))));
+   const lesson=takeaway(g.history({verbose:true}));
+   tools.after(speech('Coach · Takeaway',lesson),askCoach('Puzzle theme: '+x.theme+'. '+lesson+' How can I spot this pattern next time?'));
    if(x.game)tools.append(btn('Original game',()=>review(x.game,x.i)))
   }
   async function move(m){

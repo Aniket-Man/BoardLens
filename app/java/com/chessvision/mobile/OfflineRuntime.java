@@ -113,6 +113,8 @@ final class OfflineRuntime {
         handler.post(()->{if(!destroyed && view!=null)view.evaluateJavascript(js,null);});
     }
     public final class Bridge{
+        @JavascriptInterface public String coachStatus(){return account?LocalCoach.status(context.getNoBackupFilesDir()):"";}
+        @JavascriptInterface public boolean coachAction(String action,String id,String facts){return account&&LocalCoach.command(context.getNoBackupFilesDir(),action,id,facts);}
         @JavascriptInterface public String readLogin(){return account?SessionVault.get(context):"";}
         @JavascriptInterface public boolean saveLogin(String data){return account&&data!=null&&data.length()<8192&&SessionVault.set(context,data);}
         @JavascriptInterface public void notifications(){handler.post(()->{if(!destroyed)ui.notifications();});}
@@ -154,3 +156,4 @@ final class OfflineRuntime {
     }
 
 }
+
