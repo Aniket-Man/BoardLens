@@ -10,7 +10,7 @@ export function prepare(ctx){
  }
 }
 export function playCue(ctx,prefs,event){
- const type=cue(event),speed={Wood:.76,Classic:.95,Soft:.66,Modern:1.14}[prefs.sound]||1;
+ const type=cue(event),speed={Wood:1,Classic:.95,Soft:.86,Modern:1.08}[prefs.sound]||1;
  const gain=ctx.createGain();gain.gain.value=prefs.volume/100*(prefs.sound==='Soft'?.55:.94);gain.connect(ctx.destination);
  const hit=(name,delay=0,rate=1)=>{
   if(!samples.has(name))return false;
@@ -20,11 +20,10 @@ export function playCue(ctx,prefs,event){
  if(typeof event==='string'&&!['move','capture','castle','check','mate','promotion'].includes(event))return hit(type);
  if(!samples.has('move'))return false;
  const capture=type==='capture'||event?.captured;
- if(capture)hit('capture',0,speed);
- hit('move',capture?.054:0,speed*(capture?.82:1));
- if(type==='castle')hit('move',.128,speed*1.12);
- if(type==='promotion'||event?.promotion)hit('correct',.11,1.13);
- if(type==='check')hit('check',.1,1.04);
- if(type==='mate')hit('mate',.095,.88);
+ if(type==='check'||type==='mate')return hit(type,0,speed);
+ if(capture)return hit('capture',0,speed);
+ hit('move',0,speed);
+ if(type==='castle')hit('move',.10,speed*.94);
+ if(type==='promotion'||event?.promotion)hit('correct',.10,1);
  return true
 }

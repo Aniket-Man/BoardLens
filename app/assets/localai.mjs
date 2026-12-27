@@ -33,13 +33,15 @@ export function modelSettings(host){
  }
  update();setInterval(()=>{if(!document.hidden&&host.getClientRects().length)update()},600)
 }
-export function askCoach(facts,banner=null){
+const coachCache=new Map();
+export function askCoach(facts,banner=null,auto=false){
  const container=el('div','','aiTip'),note=el('p','','sub'),button=el('button',banner?'AI explanation':'Ask AI coach');
  note.setAttribute('aria-live','polite');container.append(button,note);if(banner){container.classList.add('inlineAI');}
- button.onclick=()=>{
+ const run=manual=>{
   const {state}=status();
-  if(busy(state)){note.textContent='Coach is busy. Try again in a moment.';return}
+  if(busy(state)){if(manual)note.textContent='Coach is busy. Try again in a moment.';return}
   if(state!=='ready'){
+   if(!manual)return;
    document.getElementById('toSettings').click();
    document.getElementById('aiDownload').scrollIntoView({block:'start'});return
   }
@@ -52,9 +54,11 @@ export function askCoach(facts,banner=null){
    clearInterval(timer);button.disabled=false;
    if(!container.isConnected||s.id!==id)return;
    const answer=safeTip(s.answer);
-   if(answer&&banner){banner.textContent='AI coach · '+answer;note.textContent=''}else note.textContent=answer?'AI tip · '+answer:'No reliable tip this time. Use the coach’s analysis above.';
+   if(answer&&banner){coachCache.set(facts,answer);if(coachCache.size>150)coachCache.delete(coachCache.keys().next().value);note.textContent='AI coach · '+answer}else note.textContent=answer?'AI tip · '+answer:'No reliable tip this time. Use the coach’s analysis above.';
    button.textContent=answer?'Ask again':'Retry AI tip'
   },300)
  };
+ button.onclick=()=>run(true);
+ if(auto&&banner){const cached=coachCache.get(facts);if(cached)note.textContent='AI coach · '+cached;else{let attempts=0;const poll=setInterval(()=>{if(!container.isConnected||++attempts>100){clearInterval(poll);return}if(status().state==='ready'){clearInterval(poll);run(false)}else if(!busy(status().state)){clearInterval(poll)}},500)}}
  return container
 }

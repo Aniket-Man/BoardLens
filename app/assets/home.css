@@ -245,3 +245,53 @@ body #home button.coachLink,.insights>.mentor,.coach>.mentor,.solving>.mentor{wi
 #reviewPane .inlineAI{margin:3px 0 0}
 #reviewPane .inlineAI button{background:#ffffff12!important;border:0!important;color:#ffdda0!important;width:auto;min-height:44px;padding:4px 8px;font-size:12px;text-align:left}
 #reviewPane .inlineAI p:not(:empty){padding:6px;margin:0;background:#ffffff0d;color:#fff5ef;font-size:12px}
+/* BoardLens report and guided review: slate panels, mint accents, compact player strips. */
+#reviewPane .reviewBoardRow{display:flex;align-items:stretch;gap:6px;margin:4px 0}
+#reviewPane .reviewBoard{flex:1;min-width:0}
+#reviewPane .reviewBoard .miniBoard.big{width:100%;max-width:none;margin:0;overflow:hidden;border-radius:5px}
+#reviewPane .reviewMeter{width:12px;flex:none;height:auto;border-radius:5px;background:linear-gradient(to top,#edf3eb var(--adv),#343a44 var(--adv));box-shadow:inset 0 0 0 1px #9299a755}
+body[data-screen=Analysis] main{max-width:540px!important;padding-bottom:145px!important}
+body[data-screen=Analysis] nav{display:none}
+#reviewPane .reviewPlayer{display:flex;align-items:center;gap:9px;min-height:46px;padding:4px 0}
+.reviewPlayer img{height:36px;width:36px;border-radius:10px;flex:none}
+.reviewPlayer .playerCopy{min-width:0;flex:1}
+.reviewPlayer strong,.reviewPlayer small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reviewPlayer strong{font-size:13px}.reviewPlayer small{font-size:13px;color:var(--mute);letter-spacing:1px}
+.reviewClock{font-variant-numeric:tabular-nums;font-weight:650;background:var(--panel);color:var(--mute);padding:7px 10px;border-radius:8px;min-width:54px;text-align:center}
+.reviewClock.active{color:var(--acid);border:1px solid var(--edge)}
+#reviewPane .reviewDock{background:var(--base);border-top:1px solid var(--edge);position:fixed;bottom:0;left:0;right:0;padding:8px max(12px,calc((100vw - 510px)/2)) calc(8px + env(safe-area-inset-bottom));z-index:10}
+#reviewPane .reviewDock>.primary{width:100%;min-height:48px}
+#reviewPane .reviewDock .tools{flex-wrap:nowrap}
+#reviewPane .reviewDock .tools>*{flex:1;min-width:0;padding:7px}
+#reviewPane .reviewDock .tools .primary{flex:1.7}
+#reviewPane .gameReport{padding:4px 0 12px}
+#reviewPane .reviewScores{display:flex;gap:12px;margin:12px 0}
+#reviewPane .accuracyCard{flex:1;min-width:0;display:flex;align-items:center;flex-direction:column;gap:5px;background:var(--panel);border:1px solid var(--edge);border-radius:18px;padding:14px 6px}
+.accuracyCard img{width:44px;height:44px;border-radius:12px}.accuracyCard span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.accuracyCard strong{font-size:26px;color:var(--acid);font-variant-numeric:tabular-nums}.accuracyCard small{font-size:11px;color:var(--mute)}
+.reviewCounts{width:100%;border-collapse:collapse;margin:8px 0;font-size:13px}
+.reviewCounts tr{border-bottom:1px solid var(--edge)}
+.reviewCounts :is(th,td){padding:9px 4px;text-align:center;font-variant-numeric:tabular-nums}
+.reviewCounts th:first-child{text-align:left}
+.reviewCounts th:first-child .reviewBadge{vertical-align:middle;margin-right:7px}
+.reviewCounts th:first-child span:last-child{font-weight:550}
+.skillRow{display:flex;justify-content:space-between;align-items:center;padding:10px 3px;border-bottom:1px solid var(--edge);font-size:14px}.skillRow b{color:var(--acid)}
+.skillChip{font-size:11px;color:#9ee6cf;display:inline-block;border:1px solid #9ee6cf55;padding:2px 6px;border-radius:6px;margin-top:4px}
+#reviewPane .reviewBoard .square.last{background:color-mix(in srgb,var(--quality,var(--trace)) 60%,var(--pale))}
+#reviewPane .reviewBoard .square.dark.last{background:color-mix(in srgb,var(--quality,var(--trace)) 60%,var(--deep))}
+#reviewPane .captureGhost{pointer-events:none;z-index:0}
+#reviewPane .reviewBoard .reviewBadge{right:0;top:0;transform:none}
+#reviewPane[data-mode=guided] #evalList{display:flex;flex-wrap:wrap;gap:5px}
+#reviewPane[data-mode=guided] #evalList button{width:calc(50% - 3px);flex:0 0 calc(50% - 3px);min-width:0;font-size:13px;padding:7px;overflow:hidden}
+#reviewPane[data-mode=guided] #evalList .moveGrade>span:last-child:not(.reviewBadge){font-size:11px;max-width:65px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#reviewPane .reviewBoard .hintArrow{fill:#f5b84b;stroke:#9a6b14;opacity:.9}
+#reviewPane .reviewBoard .square{isolation:auto}
+#reviewPane .reviewBoard .piece{z-index:1}
+#reviewPane .reviewBoard .reviewBadge{z-index:5}
+@media(prefers-reduced-motion:reduce){#reviewPane *{animation:none!important;transition:none!important}}
+#reviewPane .graph{background:var(--panel);isolation:isolate}
+#reviewPane .graph .evalPlot{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+#reviewPane .graph button{position:relative;z-index:1;background:transparent!important;background-color:transparent!important}
+#reviewPane[data-mode=guided] .coach>.mentor{min-height:74px;margin:0 0 3px}
+#reviewPane[data-mode=guided] .reviewDock .tools + .tools{margin-top:3px}
+#reviewPane .graph:after{z-index:2}

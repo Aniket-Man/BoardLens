@@ -31,6 +31,7 @@ export function focus(games,side,due,now=Date.now()){
 }
 export function explain(m,q){
  const player=m.color==='w'?'White':'Black',next=q.reply?.split(' ')[1];
+ if(q.sacrifice)return player+' offers the '+names[q.sacrifice.piece]+'. Even after '+q.sacrifice.reply+', the engine finds compensation. Compare the continuation to see why.';
  if(m.san===q.san)return m.san.endsWith('#')?player+' delivered checkmate.':m.san+' matches the engine’s top move. '+(q.pv?.split(' ')[1]?'Look at the reply '+q.pv.split(' ')[1]+'.':'');
  if(q.loss<.02&&!q.san.endsWith('#'))return m.san+' keeps roughly the same engine evaluation as '+q.san+'.'+(next?' Watch for '+next+'.':'');
  if(q.san.endsWith('#'))return player+' could end the game with '+q.san+'. Look at which squares the king cannot escape to.';

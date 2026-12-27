@@ -1,3 +1,4 @@
+import {sacrificeCandidate,verifyOffer,skillFor} from './classify.mjs';
 import {Chess} from './lib/chess.mjs';
 export const code=m=>m.from+m.to+(m.promotion||'');
 const lines={'e4':'B00 King’s Pawn','d4':'A40 Queen’s Pawn','c4':'A10 English','Nf3':'A04 Réti','e4 e5':'C20 Open Game','e4 c5':'B20 Sicilian','e4 e6':'C00 French','e4 c6':'B10 Caro-Kann','e4 d5':'B01 Scandinavian','e4 Nf6':'B02 Alekhine','e4 e5 Nf3 Nc6 Bc4':'C50 Italian','e4 e5 Nf3 Nc6 Bb5':'C60 Ruy Lopez','e4 e5 Nf3 Nf6':'C42 Petrov','d4 Nf6':'A45 Indian','d4 d5':'D00 Closed Game','d4 d5 c4':'D06 Queen’s Gambit','d4 d5 c4 e6':'D30 Queen’s Gambit Declined','d4 d5 c4 c6':'D10 Slav','d4 d5 c4 dxc4':'D20 Queen’s Gambit Accepted'};
@@ -12,8 +13,8 @@ export function variation(fen,pv){
  for(const u of pv.slice(0,6)){try{out.push(play(g,u).san)}catch{break}}
  return out.join(' ')
 }
-export const REVIEW_VERSION=2;
-export const points=x=>1/(1+Math.exp(-x/220));
+export const REVIEW_VERSION=3;
+export const points=x=>1/(1+Math.exp(-0.00368208*x));
 export const grade=x=>x>=.2?'Blunder ??':x>=.1?'Mistake ?':x>=.05?'Inaccuracy ?!':x>=.02?'Good':x>0?'Excellent':'Best';
 export const fmt=x=>Math.abs(x)>95000?(x<0?'−':'')+'M'+(100000-Math.abs(x)):(x>0?'+':'')+(x/100).toFixed(2);
 export async function evaluate(engine,moves,i,level){
@@ -40,6 +41,15 @@ export async function evaluate(engine,moves,i,level){
  else if(u===best.move)label='Best';
  else if(loss<.02)label='Excellent';
  else if(loss>=.1&&best.score>160&&played.score<=20&&loss<.2)label='Miss ×';
+ let sacrifice=null;
+ const offered=sacrificeCandidate(m,best,played,second,loss);
+ if(offered.length&&label!=='Book'){
+  const after=snapshot(moves.slice(0,i+1).concat([{before:m.after}]),i+1);
+  after.review=true;after.startFen=s.startFen;after.gameMoves=[...s.gameMoves,u];
+  const accepted=await engine.stockfish(after,offered);
+  sacrifice=verifyOffer(m,accepted);
+  if(sacrifice)label='Brilliant !!';
+ }
  const san=variation(s.fen,[best.move]),theme=best.score>95000?'Forced mate':s.inCheck?'Escape check':san.includes('x')?'Capture':san.includes('+')?'Check':best.score<0?'Defence':'Improvement';
  const solution=[best.move];
  if(verified&&loss>=.1&&gap>.045&&second?.depth>=10&&best.score>-250){
@@ -57,5 +67,5 @@ export async function evaluate(engine,moves,i,level){
    play(g,main.move);solution.push(best.pv[j],main.move)
   }
  }
- return {version:REVIEW_VERSION,solution,loss,label,theme,level,playedDepth:played.depth,side:m.color,before:best.score*sign,after:played.score*sign,cp:Math.max(0,best.score-played.score),depth:best.depth,best:best.move,san,pv:variation(s.fen,best.pv),reply:variation(s.fen,played.pv),second:second&&variation(s.fen,second.pv),puzzle:verified&&loss>=.1&&gap>.045&&second?.depth>=10&&best.score>-250,phase:i<16?'Opening':m.before.split(' ')[0].replace(/[^qrnbQRNB]/g,'').length<=5?'Endgame':'Middlegame'}
+ return {version:REVIEW_VERSION,sacrifice,skill:skillFor(m,moves[i-1],{loss}),solution,loss,label,theme,level,playedDepth:played.depth,side:m.color,before:best.score*sign,after:played.score*sign,cp:Math.max(0,best.score-played.score),depth:best.depth,best:best.move,san,pv:variation(s.fen,best.pv),reply:variation(s.fen,played.pv),second:second&&variation(s.fen,second.pv),puzzle:verified&&loss>=.1&&gap>.045&&second?.depth>=10&&best.score>-250,phase:i<16?'Opening':m.before.split(' ')[0].replace(/[^qrnbQRNB]/g,'').length<=5?'Endgame':'Middlegame'}
 }

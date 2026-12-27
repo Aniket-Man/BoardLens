@@ -1,0 +1,70 @@
+name: BoardLens Report Preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/report-preview.yml]
+permissions:
+  contents: write
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Test logic
+        run: node --test tests/*.test.mjs
+      - name: Restore verified offline assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v0.9.3 --pattern BoardLens-0.9.3.apk
+          echo '4b1d41f77d71475614ec2fc9d01b89a4f85e5e44f13d45b4223472d4786ac834  BoardLens-0.9.3.apk' | sha256sum -c -
+          unzip -o BoardLens-0.9.3.apk 'assets/models/*.onnx' 'assets/packs/*.json' -d app >/dev/null
+          sha256sum -c model-checksums.txt
+          test "$(find app/assets/packs -name '*.json' | wc -l)" -eq 201
+      - name: Test mobile game review with real Stockfish
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python -m http.server 18148 -d app/assets >/tmp/review-server.log 2>&1 &
+          server=$!
+          trap 'kill $server' EXIT
+          sleep 1
+          CV_CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" python tests/review.py
+          CV_CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" python tests/report-import.py
+      - name: Build a separately installable preview
+        run: |
+          set -euo pipefail
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          if [ ! -f "$ANDROID_HOME/build-tools/35.0.0/aapt2" ] || [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.0' 'platforms;android-35'
+          fi
+          sed -i 's/package="in.board.review"/package="in.board.review.reportpreview"/;s/android:label="BoardLens"/android:label="BoardLens Report"/;s/versionName="0.9.3"/versionName="0.13.0-preview"/;s/versionCode="14"/versionCode="18"/' app/AndroidManifest.xml
+          grep -q 'package="in.board.review.reportpreview"' app/AndroidManifest.xml
+          if [ -s third_party/ort.aar ]; then sed -i '/^cat third_party\/ort.aar.part/d' build.sh; fi
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          if [ ! -d "$ANDROID_NDK_HOME" ]; then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018"; fi
+          which ninja || sudo apt-get install -y ninja-build
+          bash build.sh
+          grep -q "name='in.board.review.reportpreview'" out/manifest.txt
+          cp out/BoardLens-0.9.3.apk BoardLens-Report-preview.apk
+          unzip -p BoardLens-Report-preview.apk assets/mentor.png | cmp - app/assets/mentor.png
+          unzip -p BoardLens-Report-preview.apk assets/mentor.mjs | cmp - app/assets/mentor.mjs
+          unzip -p BoardLens-Report-preview.apk lib/arm64-v8a/libboardcoach.so | cmp - out/lib/arm64-v8a/libboardcoach.so
+          unzip -p BoardLens-Report-preview.apk assets/localai.mjs | cmp - app/assets/localai.mjs
+          unzip -p BoardLens-Report-preview.apk assets/review.mjs | cmp - app/assets/review.mjs
+          unzip -p BoardLens-Report-preview.apk assets/coach.mjs | cmp - app/assets/coach.mjs
+          for f in review-report.mjs classify.mjs avatar-white.png avatar-black.png fx/move.wav fx/capture.wav fx/perfect.wav; do unzip -p BoardLens-Report-preview.apk "assets/$f" | cmp - "app/assets/$f"; done
+          sha256sum BoardLens-Report-preview.apk > SHA256SUMS
+      - name: Publish preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.13.0-report-preview BoardLens-Report-preview.apk SHA256SUMS out/signature.txt --target "$GITHUB_SHA" --prerelease --title "BoardLens Report preview" --notes "Separate ARM64 test installation with a temporary signing identity. Settings → AI coach → Download model. Optional 397 MB Hugging Face download. Keep earlier installations for their local games. Two-stage report and guided review, PGN import, conservative verified material sacrifices, new original sounds, cartoon avatars and optional local AI explanations. Older grades are reanalysed. Independent accuracy estimate. Generated tips can be inaccurate."

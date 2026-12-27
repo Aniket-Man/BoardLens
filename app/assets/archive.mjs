@@ -67,7 +67,7 @@ export function saveGame(g,source,side,assist=false){
   return commit(r,raw)
  }
  localStorage.setItem(key,raw);
- store(r.id,r).then(()=>{localStorage.setItem('updated7',String(now));globalThis.ChessVisionNative?.analyseLater?.()}).catch(()=>{localStorage.removeItem(key);document.querySelector('#note,#heading').textContent='Archive unavailable · check storage'})
+ return store(r.id,r).then(()=>{localStorage.setItem('updated7',String(now));globalThis.ChessVisionNative?.analyseLater?.()}).catch(()=>{localStorage.removeItem(key);document.querySelector('#note,#heading').textContent='Archive unavailable · check storage'})
 }
 export function restore(r){
  const g=new Chess();g.loadPgn(r.pgn);return {...r,g,moves:g.history({verbose:true}),fen:g.fen(),label:r.source+' · '+new Date(r.time).toLocaleDateString()}

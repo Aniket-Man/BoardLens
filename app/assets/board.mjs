@@ -25,7 +25,7 @@ export function sound(event){
   g.gain.setValueAtTime(prefs.volume*.0025,t);g.gain.exponentialRampToValueAtTime(.0001,t+.115);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.12)
  })
 }
-export function squares(game,{flip=false,last,selected,targets=[],clickable=false,compact=false}={}){
+export function squares(game,{flip=false,last,selected,targets=[],clickable=false,compact=false,animate=true}={}){
  const fragment=document.createDocumentFragment();
  for(let j=0;j<64;j++){
   const n=flip?63-j:j,k='abcdefgh'[n%8]+(8-(n>>3)),p=game.get(k);
@@ -40,7 +40,7 @@ export function squares(game,{flip=false,last,selected,targets=[],clickable=fals
    const icon=document.createElement('span');icon.className='piece';
    const index='pnbrqk'.indexOf(p.type)+(p.color==='b'?6:0);
    icon.style.backgroundPosition=index*100/11+'% center';icon.dataset.symbol='♙♘♗♖♕♔♟♞♝♜♛♚'[index];icon.dataset.color=p.color;b.append(icon);
-   if(last?.to===k&&prefs.motion!=='Off'){
+   if(animate&&last?.to===k&&prefs.motion!=='Off'){
     const delta=(flip?-1:1)*100;
     icon.animate?.([{transform:'translate('+(last.from.charCodeAt(0)-k.charCodeAt(0))*delta+'%,'+(k[1]-last.from[1])*delta+'%)'},{transform:'none'}],{duration:prefs.motion==='Smooth'?200:100})
    }
@@ -50,8 +50,8 @@ export function squares(game,{flip=false,last,selected,targets=[],clickable=fals
  }
  return fragment
 }
-export function board(fen,last,compact=false){
- const el=document.createElement('div');el.className='miniBoard';el.append(squares(new Chess(fen),{last,compact}));return el
+export function board(fen,last,compact=false,flip=false,animate=true){
+ const el=document.createElement('div');el.className='miniBoard';el.append(squares(new Chess(fen),{last,compact,flip,animate}));return el
 }
 export function gestures(el,tap){
  let from,drag,ghost;
