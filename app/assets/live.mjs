@@ -1,3 +1,4 @@
+import {reconnect} from './reconnect.mjs';
 import {saveGame} from './archive.mjs';
 import {settings,editLayout,names} from './layout.mjs';
 import {hintLines} from './hints.mjs';
@@ -144,13 +145,21 @@ function remember(){
  try{
  const prior=JSON.parse(localStorage.getItem('record')||'null');
  if(prior&&prior.fen!==fen&&prior.pgn.includes('1.')&&(tracker.reason.includes('partial')||tracker.reason==='Start'||tracker.reason==='Rewound'||manual))localStorage.setItem('previous',JSON.stringify(prior));
- localStorage.setItem('record',JSON.stringify({pgn,fen}));
  saveGame(g,'Overlay',lastFrame?.black?'b':'w');
+ localStorage.setItem('record',JSON.stringify({pgn,fen,time:Date.now()}));
  }catch{message('Storage full')}
 }
-function restored(placement){
- try{const saved=JSON.parse(localStorage.getItem('record'));if(saved?.fen.split(' ')[0]!==placement)return null;
- const g=new Chess();g.loadPgn(saved.pgn);return g.fen()===saved.fen?g:null}catch{return null}
+function restored(placement,clock){
+ try{
+  const checkpoint=JSON.parse(localStorage.track7Overlay||'null');
+  if(checkpoint)return reconnect({placement,clock},checkpoint);
+  const saved=JSON.parse(localStorage.getItem('record'));
+  if(saved?.fen===new Chess().fen()&&saved.time&&saved.fen.split(' ')[0]!==placement)
+   return reconnect({placement,clock},{...saved,source:'Overlay',line:'',result:'*'});
+  if(saved?.fen.split(' ')[0]!==placement)return null;
+  const game=new Chess();game.loadPgn(saved.pgn);
+  return game.fen()===saved.fen?{game,reason:'Session restored'}:null
+ }catch{return null}
 }
 function rights(){
  if(!tracker.game)return;
@@ -167,8 +176,8 @@ globalThis.readLive=f=>{
  signal='verified';if(!active||active.placement!==placement||active.black!==black){
    conceal();key='';rev++;
    manual=false;
-   const saved=!tracker.placement&&!book.size?restored(placement):null;
-   if(book.get(placement)||saved){tracker.game=book.get(placement)?clone(book.get(placement)):saved;tracker.placement=placement;tracker.anchor=null;tracker.reason=saved?'Session restored':'PGN matched'}
+   const saved=!tracker.placement&&!book.size?restored(placement,f.clock):null;
+   if(book.get(placement)||saved){tracker.game=book.get(placement)?clone(book.get(placement)):saved.game;tracker.placement=placement;tracker.anchor=null;tracker.reason=saved?.reason||'PGN matched'}
    else tracker.observe(placement);
    remember();
  }
@@ -232,7 +241,7 @@ function quickMenu(){
 click('ask',()=>{if(paused)pause();else if(!cfg.silent)$('silent').click();else requestHint()});
 click('who',()=>paused?pause():active?turnSheet():findHelp());click('hintPrefs',hintSettings);
 click('pin',()=>{pinned=!pinned;txt('pin',pinned?'◆':'◇');update()});
-click('exit',()=>sheet('Stop screen sharing?', [['Save and stop',()=>cmd('stop')],['Cancel',()=>{}]]));
+click('exit',()=>sheet('Stop screen sharing?', [['Stop recording',()=>cmd('stop')],['Cancel',()=>{}]]));
 for(const id of ['pause','mp'])click(id,pause);
 for(const id of ['find','select'])click(id,()=>{if(paused)pause();clearLive(true);message('Looking for board…');size(1);cmd(id)});
 for(const s of ['w','b'])click(s,()=>liveTurn(s));
@@ -335,8 +344,8 @@ click('history',()=>historySheet());
 function historySheet(which='record'){
  const r=JSON.parse(localStorage.getItem(which)||'null');
  const items=[['Current session',()=>historySheet()],['Previous session',()=>historySheet('previous')]];
- if(r)items.push(['Save PGN to Downloads',()=>cmd('save',{pgn:r.pgn})],['Copy PGN',()=>{cmd('copy',{fen:r.pgn});message('PGN copied')}],['Review moves',()=>review(r.pgn)]);
- items.push(['Clear saved games',()=>sheet('Delete history?', [['Delete both sessions',()=>{localStorage.removeItem('record');localStorage.removeItem('previous');clearLive(true)}]])]);
+ if(r)items.push(['Export PGN',()=>cmd('save',{pgn:r.pgn})],['Copy PGN',()=>{cmd('copy',{fen:r.pgn});message('PGN copied')}],['Review moves',()=>review(r.pgn)]);
+ items.push(['Clear saved games',()=>sheet('Delete history?', [['Delete both sessions',()=>{localStorage.removeItem('record');localStorage.removeItem('previous');localStorage.removeItem('track7Overlay');clearLive(true)}]])]);
  sheet('Game history',items);
  txt('msg',r?r.pgn+'\n'+r.fen:'No record yet');
 }

@@ -4,7 +4,7 @@ import {account} from './account.mjs';
 import {trainer} from './trainer.mjs';
 import {board as thumbnail,appearance,sound} from './board.mjs';
 import {Backends} from './backends.mjs';
-import {saveGame,restore,store,start} from './archive.mjs';
+import {forgetOverlay,saveGame,restore,store,start} from './archive.mjs';
 import {evaluate,fmt,opening,snapshot,code,play,variation} from './coach.mjs';
 import {Chess} from './lib/chess.mjs';
 import {editLayout} from './layout.mjs';
@@ -131,7 +131,7 @@ export function setupHome(state,back,redraw){
   });correction.hidden=true;
   const remove=btn('Delete game',async()=>{
    if(remove.textContent==='Delete game'){remove.textContent='Confirm delete';return}
-   run++;await Promise.all([r.id,'meta:'+r.id,'eval:'+r.id].map(k=>store(k,null)));go('Games')
+   run++;forgetOverlay(r.id);await Promise.all([r.id,'meta:'+r.id,'eval:'+r.id].map(k=>store(k,null)));go('Games')
   });
   const auto=btn('Replay moves',()=>{if(timer){clearInterval(timer);timer=null;auto.textContent='Replay moves';return}if(n===moves.length)seek(0);auto.textContent='Stop';timer=setInterval(()=>{seek(n+1);if(n===moves.length)auto.click()},1250)});
   const player=sidePicker(side(r),v=>{r.meta.side=v;save(r);jump.hidden=!mistakes().length});
@@ -218,7 +218,7 @@ export function setupHome(state,back,redraw){
   sharing=on;
   $('liveState').textContent=on?'SCREEN SHARING ON':'SCREEN RECORDING';
   $('liveTitle').textContent=on?'Open your chessboard':'Record a game';
-  $('liveHelp').textContent=on?'Keep the whole board visible.':'Save your moves for review.';
+  $('liveHelp').textContent=on?'Keep the whole board visible.':'Moves save automatically.';
   $('live').textContent=on?'Stop recording':'Record game';
   $('live').classList.toggle('stop',on);
   if(!on)refresh()
