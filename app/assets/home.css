@@ -196,3 +196,26 @@ html[data-theme=Light] #home .homePair button{padding:12px;border-radius:14px;ma
 @media(prefers-reduced-motion:no-preference){.reward .medal{animation:rewardIn .45s ease-out}.hintArrow{animation:showHint .2s ease-out}}
 @keyframes rewardIn{from{transform:scale(.5) rotate(-30deg)}65%{transform:scale(1.14)}}
 @keyframes showHint{from{opacity:0}}
+.mentor{display:flex;align-items:center;gap:14px;min-width:0;color:#fff6ea;text-align:left}
+.mentor img{display:block;width:76px;height:80px;object-fit:cover;object-position:top;align-self:flex-end;flex:none;filter:drop-shadow(0 3px 6px #170c2344)}
+.mentor strong,.coach .mentor strong{color:#ffdda0;font-size:16px;letter-spacing:-.25px;font-weight:780}
+.mentor p{font-size:14px;line-height:1.45;margin:4px 0 0;color:#fff5ef;font-weight:470}
+.mentor>div{padding:13px 10px 13px 0;flex:1}
+body #home button.coachLink,.insights>.mentor,.coach>.mentor,.solving>.mentor{width:100%;padding:0 0 0 8px;border-radius:17px;background:radial-gradient(ellipse at left bottom,#865374 0%,transparent 53%),linear-gradient(120deg,#442f52,#2c233c);border:1px solid #67496d;overflow:hidden;margin:14px 0}
+.coachLink{display:flex;align-items:center;justify-content:space-between}
+.coachLink span{font-size:24px;color:#ffdda0;padding:0 12px 0 0}
+.insights>.mentor img{width:98px;height:112px}
+.insights>.mentor strong{font-size:18px}
+.insights .patterns{margin:16px 0;background:var(--panel);padding:16px;border-radius:16px}
+.patterns button{width:100%;min-height:48px;display:flex;justify-content:space-between;align-items:center;background:none;border:none;border-top:1px solid var(--edge);color:var(--text)}
+.patterns span{color:var(--mute);font-size:13px}
+#reviewPane .coach:not(:empty){padding:0;background:none}
+#reviewPane .coach>.mentor{margin:6px 0}
+#reviewPane .compare summary{padding:8px 0}
+#reviewPane .compare{background:var(--panel);border-radius:12px;padding:4px 12px}
+#reviewPane .graph button.cursor{outline:2px solid #ffbd65;outline-offset:-2px}
+#reviewPane .graph{position:relative}
+#reviewPane .graph:after{position:absolute;top:50%;width:100%;height:1px;background:#1213138f;content:"";pointer-events:none}
+@media(max-width:360px){.mentor img,.insights>.mentor img{width:66px;height:72px}.mentor{gap:10px}.mentor p{font-size:13px}}
+@media(max-width:360px){.insights>.mentor img{width:86px;height:94px}}
+@media(max-height:740px){body[data-screen=Analysis] header{margin-bottom:4px}body[data-screen=Analysis] main{padding-top:4px!important}body[data-screen=Analysis] #reviewPane .miniBoard.big{margin-top:4px;margin-bottom:4px}body[data-screen=Analysis] .mentor>div{padding-block:8px}}

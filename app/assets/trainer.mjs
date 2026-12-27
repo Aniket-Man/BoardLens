@@ -1,3 +1,4 @@
+import {speech,takeaway} from './mentor.mjs';
 import {hintLayer,resultPanel} from './feedback.mjs';
 import {goalStrip,poster} from './studio.mjs';
 import {board as preview} from './board.mjs';
@@ -18,13 +19,17 @@ export function trainer({train,make,say,btn,group,choice,enter,active,personal,r
   const token=++generation;train.replaceChildren(say('Loading puzzles…'));await logs();if(token!==generation||!active())return;
   const p=progress(events),list=mine().sort((a,b)=>due(p,a.id)-due(p,b.id)),goal=+localStorage.goal9||5;
   const level=choice([['auto','Match my rating'],...bands.map((b,i)=>[i,b+' · '+(400+400*i)+'–'+(799+400*i)])],localStorage.level9||'auto',v=>localStorage.level9=v);
+  const themes=[['','All themes'],['fork','Fork'],['pin','Pin'],['skewer','Skewer'],['discoveredAttack','Discovered attack'],['defensiveMove','Defence'],['mateIn1','Mate in one'],['mateIn2','Mate in two'],['endgame','Endgame']];
+  const themesList=choice(themes,localStorage.themeDrill||'',v=>localStorage.themeDrill=v);
+  themesList.setAttribute('aria-label','Puzzle theme');
+  const filters=make('label','Theme','difficulty');filters.append(themesList);
   const next=btn('Start puzzle',()=>general(),'primary');
   const saved=JSON.parse(localStorage.resume9||'null');
   const resume=saved&&(!saved.game||list.some(x=>x.id===saved.id));
   const hero=make('div','','billboard purple');poster(hero,true);
   hero.append(make('small','TACTICS   /   '+p.xp+' XP'),make('h2','General puzzles'),say('100,000 Lichess puzzles'));
   const options=make('label','Difficulty','difficulty');level.setAttribute('aria-label','Difficulty');options.append(level);
-  train.className='library';train.replaceChildren(goalStrip(p,goal),hero,options,next);
+  train.className='library';train.replaceChildren(goalStrip(p,goal),hero,options,filters,next);
   if(resume){
    const cont=btn('',()=>show(saved),'resume'),g=new Chess(saved.fen);
    for(const u of saved.line.slice(0,saved.step||0))play(g,u);
@@ -48,17 +53,19 @@ export function trainer({train,make,say,btn,group,choice,enter,active,personal,r
   const get=async i=>(await fetch('./packs/'+i+'.json')).json();
   try{
    const ids=(await get('index')).flatMap((v,i)=>v===k?[i]:[]),offset=Math.floor(Math.random()*ids.length);
-   let best;
+   const theme=localStorage.themeDrill;let best;
    for(let i=0;i<ids.length;i++){
     const a=await get(ids[(i+offset)%ids.length]);if(token!==generation||!active())return;
-    const options=a.filter(x=>!p.unique.has(x[0]));
+    const candidates=theme?a.filter(x=>x[4].split(' ').includes(theme)):a;
+    const options=candidates.filter(x=>!p.unique.has(x[0]));
     if(options.length){const target=level==='auto'?p.rating:400*k+600;
      const pool=options.sort((a,b)=>Math.abs(a[3]-target)-Math.abs(b[3]-target)).slice(0,24);
      best=pool[Math.floor(Math.random()*pool.length)];break}
-    best??=a[0]
+    best??=candidates[0]
    }
-   const [id,fen,moves,rating,theme]=best,g=new Chess(fen),line=moves.split(' '),last=play(g,line.shift());
-   show({id,fen:g.fen(),line,rating,theme,last:{from:last.from,to:last.to}})
+   if(!best){train.replaceChildren(say('No puzzles for that combination. Try a different theme or level.'),btn('Change filters',menu));return}
+   const [id,fen,moves,rating,tags]=best,g=new Chess(fen),line=moves.split(' '),last=play(g,line.shift());
+   show({id,fen:g.fen(),line,rating,theme:tags,last:{from:last.from,to:last.to}})
   }catch{if(active())train.replaceChildren(say('Could not load the puzzle.'),btn('Retry',general))}
  }
  function show(x){
@@ -101,6 +108,7 @@ export function trainer({train,make,say,btn,group,choice,enter,active,personal,r
     const line=make('details','','lineDetails');line.append(make('summary','Review solution'),note);tools.after(line);
     requestAnimationFrame(()=>{if(valid()&&tools.firstChild.getBoundingClientRect().bottom>innerHeight)tools.firstChild.scrollIntoView({block:'nearest'})})
    }
+   tools.after(speech('Coach · Takeaway',takeaway(g.history({verbose:true}))));
    if(x.game)tools.append(btn('Original game',()=>review(x.game,x.i)))
   }
   async function move(m){
