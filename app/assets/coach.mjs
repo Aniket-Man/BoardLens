@@ -12,29 +12,34 @@ export function variation(fen,pv){
  for(const u of pv.slice(0,6)){try{out.push(play(g,u).san)}catch{break}}
  return out.join(' ')
 }
-const points=x=>1/(1+Math.exp(-x/220));
+export const REVIEW_VERSION=2;
+export const points=x=>1/(1+Math.exp(-x/220));
 export const grade=x=>x>=.2?'Blunder ??':x>=.1?'Mistake ?':x>=.05?'Inaccuracy ?!':x>=.02?'Good':x>0?'Excellent':'Best';
 export const fmt=x=>Math.abs(x)>95000?(x<0?'−':'')+'M'+(100000-Math.abs(x)):(x>0?'+':'')+(x/100).toFixed(2);
 export async function evaluate(engine,moves,i,level){
  const m=moves[i],s=snapshot(moves,i),u=code(m),sign=m.color==='w'?1:-1;
+ s.review=true;s.startFen=moves[0].before;s.gameMoves=moves.slice(0,i).map(code);
+ const game=new Chess(s.startFen);for(const move of s.gameMoves)play(game,move);play(game,u);
  const search=async roots=>{const v=await engine.stockfish(s,roots);if(!Number.isFinite(v.score))throw Error('Missing score');return v};
- engine.fish.depth=[13,17,22][level];engine.fish.ms=[240,850,2400][level];
- let best=await search([]),played=best.move===u?best:await search([u]),verified=false;
+ engine.fish.depth=[14,18,22][level];engine.fish.ms=[450,1100,2400][level];
+ const playedSearch=async best=>game.isCheckmate()?{move:u,score:99999,pv:[u],depth:best.depth}:game.isDraw()?{move:u,score:0,pv:[u],depth:best.depth}:best.move===u?best:await search([u]);
+ let best=await search([]),played=await playedSearch(best),verified=false;
+ if(played.score>best.score)best=played;
  if(points(best.score)-points(played.score)>=.05){
   engine.fish.depth+=3;engine.fish.ms+=800;
-  const deep=await search([]);verified=deep.move===best.move&&deep.depth>=12;best=deep;played=best.move===u?best:await search([u])
+  const deep=await search([]);verified=deep.move===best.move&&deep.depth>=12;best=deep;played=await playedSearch(best);if(played.score>best.score){best=played;verified=false}
  }
- const other=s.legal.filter(x=>x!==best.move),second=other.length?await search(other):null;
+ const other=s.legal.filter(x=>x!==best.move);let second=other.length?await search(other):null;
+ if(second&&second.score>best.score){[best,second]=[second,best];verified=false}
  const loss=Math.max(0,points(best.score)-points(played.score)),gap=second?points(best.score)-points(second.score):0;
  let label=grade(loss);
  const prefix=moves.slice(0,i+1).map(m=>m.san).join(' ');
  if(!second)label='Forced';
- else if(lines[prefix]&&loss<.05)label='Book';
- else if(u===best.move&&gap>.12&&best.score>=-60){
- const g=new Chess(m.after),values={p:1,n:3,b:3,r:5,q:9,k:0};
- const sac=values[m.piece]-(values[m.captured]||0)>=3&&g.moves({verbose:true}).some(x=>x.to===m.to&&x.captured&&values[x.piece]<values[m.piece]);
- label=sac&&best.depth>=12?'Brilliant !!':'Great !'
- }else if(loss>=.1&&best.score>160&&played.score<=20&&loss<.2)label='Miss ×';
+ else if(moves[0].before===new Chess().fen()&&lines[prefix]&&loss<.05)label='Book';
+ else if(u===best.move&&gap>.12&&best.score>=-60&&best.depth>=12&&second.depth>=12)label='Great !';
+ else if(u===best.move)label='Best';
+ else if(loss<.02)label='Excellent';
+ else if(loss>=.1&&best.score>160&&played.score<=20&&loss<.2)label='Miss ×';
  const san=variation(s.fen,[best.move]),theme=best.score>95000?'Forced mate':s.inCheck?'Escape check':san.includes('x')?'Capture':san.includes('+')?'Check':best.score<0?'Defence':'Improvement';
  const solution=[best.move];
  if(verified&&loss>=.1&&gap>.045&&second?.depth>=10&&best.score>-250){
@@ -52,5 +57,5 @@ export async function evaluate(engine,moves,i,level){
    play(g,main.move);solution.push(best.pv[j],main.move)
   }
  }
- return {solution,loss,label,theme,level,side:m.color,before:best.score*sign,after:played.score*sign,cp:Math.max(0,best.score-played.score),depth:best.depth,best:best.move,san,pv:variation(s.fen,best.pv),reply:variation(s.fen,played.pv),second:second&&variation(s.fen,second.pv),puzzle:verified&&loss>=.1&&gap>.045&&second?.depth>=10&&best.score>-250,phase:i<16?'Opening':m.before.split(' ')[0].replace(/[^qrnbQRNB]/g,'').length<=5?'Endgame':'Middlegame'}
+ return {version:REVIEW_VERSION,solution,loss,label,theme,level,playedDepth:played.depth,side:m.color,before:best.score*sign,after:played.score*sign,cp:Math.max(0,best.score-played.score),depth:best.depth,best:best.move,san,pv:variation(s.fen,best.pv),reply:variation(s.fen,played.pv),second:second&&variation(s.fen,second.pv),puzzle:verified&&loss>=.1&&gap>.045&&second?.depth>=10&&best.score>-250,phase:i<16?'Opening':m.before.split(' ')[0].replace(/[^qrnbQRNB]/g,'').length<=5?'Endgame':'Middlegame'}
 }

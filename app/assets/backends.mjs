@@ -33,9 +33,9 @@ class Stockfish {
   receive(line){
     if(!this.stage)return;
     if(line.startsWith('info ')){
-      const pv=line.match(/ pv ([a-h].*)$/);if(pv){this.stage.pv=pv[1].split(' ');this.stage.depth=Number(line.match(/ depth (\d+)/)?.[1]||0);}
+      const pv=line.match(/ pv ([a-h].*)$/);
       const m=line.match(/ score (cp|mate) (-?\d+)/);
-      if(m&&!/bound/.test(line))this.stage.score=m[1]==='cp'?Number(m[2]):Number(m[2])>0?100000-Number(m[2]):-100000-Number(m[2]);
+      if(m&&pv&&!/bound/.test(line)){this.stage.score=m[1]==='cp'?Number(m[2]):Number(m[2])>0?100000-Number(m[2]):-100000-Number(m[2]);this.stage.pv=pv[1].split(' ');this.stage.depth=Number(line.match(/ depth (\d+)/)?.[1]||0);}
     }
     const m=line.match(/^bestmove (\S+)/);
     if(m){
@@ -50,8 +50,8 @@ class Stockfish {
       this.stage={resolve,reject,score:null,timer};
       this.worker.postMessage('setoption name UCI_LimitStrength value '+(strength===null?'false':'true'));
       if(strength!==null)this.worker.postMessage('setoption name UCI_Elo value '+strength);
-      this.worker.postMessage('position fen '+s.fen);
-      this.worker.postMessage('go depth '+this.depth+' movetime '+(roots.length===1?Math.min(500,this.ms):this.ms)+(roots.length?' searchmoves '+roots.join(' '):''));
+      this.worker.postMessage('position fen '+(s.startFen||s.fen)+(s.gameMoves?.length?' moves '+s.gameMoves.join(' '):''));
+      this.worker.postMessage('go depth '+this.depth+' movetime '+(roots.length===1?(s.review?this.ms:Math.min(500,this.ms)):this.ms)+(roots.length?' searchmoves '+roots.join(' '):''));
     });
   }
 }
@@ -89,7 +89,7 @@ export class Backends {
     });
   }
   stockfish(s,roots=[],strength=null){
-    return this.cached('fish|'+this.fish.ms+'|'+this.fish.depth+'|'+s.fen+'|'+roots.join(',')+'|'+strength,async()=>{
+    return this.cached('fish|'+this.fish.ms+'|'+this.fish.depth+'|'+s.fen+'|'+(s.gameMoves?.join(' ')||'')+'|'+roots.join(',')+'|'+strength,async()=>{
       const ref=await this.fish.ask(s,roots,strength);
       if(!s.legal.includes(ref.move)||(roots.length&&!roots.includes(ref.move)))throw new Error('Stockfish returned no legal choice.');
       return ref;

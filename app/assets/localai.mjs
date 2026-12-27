@@ -33,9 +33,9 @@ export function modelSettings(host){
  }
  update();setInterval(()=>{if(!document.hidden&&host.getClientRects().length)update()},600)
 }
-export function askCoach(facts){
- const container=el('div','','aiTip'),note=el('p','','sub'),button=el('button','Ask AI coach');
- note.setAttribute('aria-live','polite');container.append(button,note);
+export function askCoach(facts,banner=null){
+ const container=el('div','','aiTip'),note=el('p','','sub'),button=el('button',banner?'AI explanation':'Ask AI coach');
+ note.setAttribute('aria-live','polite');container.append(button,note);if(banner){container.classList.add('inlineAI');}
  button.onclick=()=>{
   const {state}=status();
   if(busy(state)){note.textContent='Coach is busy. Try again in a moment.';return}
@@ -52,7 +52,7 @@ export function askCoach(facts){
    clearInterval(timer);button.disabled=false;
    if(!container.isConnected||s.id!==id)return;
    const answer=safeTip(s.answer);
-   note.textContent=answer?'AI tip · '+answer:'No reliable tip this time. Use the coach’s analysis above.';
+   if(answer&&banner){banner.textContent='AI coach · '+answer;note.textContent=''}else note.textContent=answer?'AI tip · '+answer:'No reliable tip this time. Use the coach’s analysis above.';
    button.textContent=answer?'Ask again':'Retry AI tip'
   },300)
  };
