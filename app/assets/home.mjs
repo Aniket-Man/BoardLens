@@ -10,7 +10,7 @@ import {trainer} from './trainer.mjs';
 import {board as thumbnail,appearance,sound,prefs as visuals} from './board.mjs';
 import {Backends} from './backends.mjs';
 import {forgetOverlay,saveGame,restore,store,start} from './archive.mjs';
-import {evaluate,fmt,opening,snapshot,code,play,variation} from './coach.mjs';
+import {evaluate,ReviewContext,fmt,opening,snapshot,code,play,variation} from './coach.mjs';
 import {Chess} from './lib/chess.mjs';
 import {editLayout} from './layout.mjs';
 const $=id=>document.getElementById(id);
@@ -90,7 +90,8 @@ export function setupHome(state,back,redraw){
   const board=make('div','','reviewBoard'),info=say(''),detail=make('div','','coach'),extras=make('div'),list=make('div'),graph=make('div','','graph'),score=make('strong'),pgn=make('textarea');
   pgn.value=r.pgn;pgn.hidden=true;list.id='evalList';
   const meter=make('div','','meter reviewMeter'),caption=say(''),status=say(''),topPlayer=make('div'),bottomPlayer=make('div'),reportBody=make('div'),controls=make('div','','reviewDock'),summaryTools=make('div'),guideTools=make('div'),boardRow=make('div','','reviewBoardRow');boardRow.append(meter,board);
-  const level=choice([[0,'Quick · target D14'],[1,'Standard · target D18'],[2,'Deep · target D22']],localStorage.depth7||1,v=>localStorage.depth7=v);
+  const level=choice([[0,'Fast · adaptive'],[1,'Balanced · adaptive'],[2,'Deep · target D22']],localStorage.depth7||'0',v=>localStorage.depth7=v);
+  const progressBar=make('progress','','reviewProgress');progressBar.max=moves.length;progressBar.hidden=true;progressBar.setAttribute('aria-label','Game analysis progress');
   const complete=()=>moves.every((_,i)=>current(r.stats[i]));
   const badge=q=>{const a=annotation(q),el=make('span',a.symbol,'reviewBadge');el.style.background=a.color;el.title=a.name;el.setAttribute('aria-label',a.name);return el};
   function draw(fen,m,q,animate=false){
@@ -179,22 +180,23 @@ export function setupHome(state,back,redraw){
     ctx.beginPath();ctx.moveTo(0,pts[0][1]);for(const [x,y] of pts)ctx.lineTo(x,y);ctx.lineTo(w,pts.at(-1)[1]);ctx.strokeStyle='#f1f5ed';ctx.lineWidth=2.4;ctx.stroke();
     qs.forEach((q,i)=>{if(q.loss>=.05||annotation(q).name==='Brilliant'){ctx.fillStyle=annotation(q).color;ctx.beginPath();ctx.arc(pts[i][0],pts[i][1],4.5,0,Math.PI*2);ctx.fill()}});graph.prepend(canvas);
    }
-   reportBody.replaceChildren(reportPanel(r.stats,headers,moves,badge));startReview.disabled=!complete();seek(n,true)
+   reportBody.replaceChildren(reportPanel(r.stats,headers,moves,badge));startReview.disabled=!complete()||!!grade.dataset.busy;seek(n,true)
   }
   moves.forEach((m,i)=>{const b=btn(m.before.split(' ')[5]+(m.color==='w'?'. ':'… ')+notation(m),()=>{stop();if(!guided){guided=true;display()}seek(i+1)});b.append(make('span','','moveGrade'));list.append(b)});
   const grade=btn('Analyse game',async()=>{
-   if(grade.dataset.busy){run++;grade.dataset.busy='';grade.textContent='Resume review';level.disabled=false;seek(n,true,true);return}
-   const token=++run,engine=new Backends(null);grade.dataset.busy='1';level.disabled=true;stop();
+   if(grade.dataset.busy){run++;grade.dataset.busy='';grade.textContent='Resume review';level.disabled=false;progressBar.hidden=true;summary();return}
+   const token=++run,engine=new Backends(null),context=+level.value<2?new ReviewContext(engine,moves,+level.value):null;grade.dataset.busy='1';level.disabled=true;startReview.disabled=true;progressBar.hidden=false;progressBar.value=rows(r).length;stop();let lastRefresh=0,begun=performance.now(),finished=0;
    try{
     for(let i=0;i<moves.length;i++){
-     if(token!==run)return;if(current(r.stats[i])&&r.stats[i].level===+level.value)continue;
+     if(token!==run)return;if(current(r.stats[i])&&r.stats[i].level>=+level.value)continue;
      grade.textContent='Pause · '+(i+1)+'/'+moves.length;
-     const q=await evaluate(engine,moves,i,+level.value);if(token!==run)return;
-     r.stats[i]=q;await store('eval:'+r.id,{key:'eval:'+r.id,line:r.line,stats:r.stats});summary()
+     if(finished){const seconds=Math.ceil((performance.now()-begun)/1000/finished*(moves.length-i));info.textContent='Analysing '+(i+1)+'/'+moves.length+' plies · about '+(seconds>=60?Math.ceil(seconds/60)+' min':seconds+' sec')+' left'}
+     const q=await evaluate(engine,moves,i,+level.value,context);if(token!==run)return;
+     r.stats[i]=q;progressBar.value=rows(r).length;await store('eval:'+r.id,{key:'eval:'+r.id,line:r.line,stats:r.stats});finished++;if(i===moves.length-1||performance.now()-lastRefresh>=900){summary();lastRefresh=performance.now()}
     }
-    grade.textContent='Review complete';grade.disabled=true;grade.dataset.busy='';startReview.disabled=false;seek(guided?(nextTarget(r.stats,side(r),'mistake',0)??1):moves.length)
+    grade.textContent='Review complete';grade.disabled=true;grade.dataset.busy='';progressBar.hidden=true;summary();startReview.disabled=false;seek(guided?(nextTarget(r.stats,side(r),'mistake',0)??1):moves.length)
    }catch(e){grade.textContent='Resume review';info.textContent=e.message}
-   finally{engine.fish.reset();if(token===run){grade.dataset.busy='';level.disabled=false;if(!grade.disabled)seek(n,true,true)}}
+   finally{engine.fish.reset();if(token===run){grade.dataset.busy='';progressBar.hidden=true;level.disabled=false;if(!grade.disabled)seek(n,true,true)}}
   },'primary');
   const jumpTo=kind=>{stop();const i=nextTarget(r.stats,side(r),kind,n);if(i!==null)seek(i)};
   const jump=btn('Next mistake',()=>jumpTo('mistake')),jumpBest=btn('Next best',()=>jumpTo('best'));
@@ -229,7 +231,7 @@ export function setupHome(state,back,redraw){
   function display(){
    review.dataset.mode=guided?'guided':'report';
    document.body.dataset.reviewMode=review.dataset.mode;
-   summaryTools.replaceChildren(group(player,grade),info);
+   summaryTools.replaceChildren(group(player,grade),progressBar,info);
    if(guided){controls.replaceChildren(group(prev,nextKey,next),group(best,backReport));guideTools.replaceChildren(status,score,autoLabel,aiLabel,soundLabel,group(jump,jumpBest),extras,group(auto),options)}
    else {controls.replaceChildren(startReview);guideTools.replaceChildren(options)}
    review.replaceChildren(...(guided?[]:[summaryTools]),detail,topPlayer,boardRow,bottomPlayer,graph,caption,...(guided?[guideTools,summaryTools,make('h2','Move history'),list]:[reportBody,guideTools]),controls)

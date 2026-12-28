@@ -2,8 +2,8 @@ import {Chess} from './lib/chess.mjs';
 import {encode} from './encoding.mjs';
 class Stockfish {
   constructor(){this.ms=750;this.depth=20;this.worker=null;this.stage=null;this.queue=Promise.resolve();}
-  ask(s,roots=[],strength=null){
-    const task=this.queue.catch(()=>{}).then(()=>this.search(s,roots,strength));
+  ask(s,roots=[],strength=null,multi=1){
+    const task=this.queue.catch(()=>{}).then(()=>this.search(s,roots,strength,multi));
     this.queue=task;
     return task;
   }
@@ -35,19 +35,30 @@ class Stockfish {
     if(line.startsWith('info ')){
       const pv=line.match(/ pv ([a-h].*)$/);
       const m=line.match(/ score (cp|mate) (-?\d+)/);
-      if(m&&pv&&!/bound/.test(line)){this.stage.score=m[1]==='cp'?Number(m[2]):Number(m[2])>0?100000-Number(m[2]):-100000-Number(m[2]);this.stage.pv=pv[1].split(' ');this.stage.depth=Number(line.match(/ depth (\d+)/)?.[1]||0);}
+      if(m&&pv&&!/bound/.test(line)){
+        const depth=Number(line.match(/ depth (\d+)/)?.[1]||0),rank=Number(line.match(/ multipv (\d+)/)?.[1]||1);
+        const score=m[1]==='cp'?Number(m[2]):Number(m[2])>0?100000-Number(m[2]):-100000-Number(m[2]),linePv=pv[1].split(' ');
+        const entry={move:linePv[0],score,pv:linePv,depth};
+        if(rank===1){this.stage.score=score;this.stage.pv=linePv;this.stage.depth=depth;}
+        if(this.stage.multi>1){
+          if(!this.stage.lines.has(depth))this.stage.lines.set(depth,new Map());
+          const group=this.stage.lines.get(depth);group.set(rank,entry);
+          if(group.size===this.stage.multi)this.stage.complete=[...group.entries()].sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+        }
+      }
     }
     const m=line.match(/^bestmove (\S+)/);
     if(m){
       const s=this.stage;this.stage=null;clearTimeout(s.timer);
-      s.resolve({move:m[1],score:s.score,pv:s.pv||[],depth:s.depth||0});
+      s.resolve(s.multi>1?s.complete||[]:{move:m[1],score:s.score,pv:s.pv||[],depth:s.depth||0});
     }
   }
-  async search(s,roots,strength){
+  async search(s,roots,strength,multi){
     await this.boot();
     return await new Promise((resolve,reject)=>{
       const timer=setTimeout(()=>{this.reset();reject(new Error('Stockfish analysis expired.'));},7000);
-      this.stage={resolve,reject,score:null,timer};
+      this.stage={resolve,reject,score:null,timer,multi,lines:new Map()};
+      this.worker.postMessage('setoption name MultiPV value '+multi);
       this.worker.postMessage('setoption name UCI_LimitStrength value '+(strength===null?'false':'true'));
       if(strength!==null)this.worker.postMessage('setoption name UCI_Elo value '+strength);
       this.worker.postMessage('position fen '+(s.startFen||s.fen)+(s.gameMoves?.length?' moves '+s.gameMoves.join(' '):''));
@@ -93,6 +104,15 @@ export class Backends {
       const ref=await this.fish.ask(s,roots,strength);
       if(!s.legal.includes(ref.move)||(roots.length&&!roots.includes(ref.move)))throw new Error('Stockfish returned no legal choice.');
       return ref;
+    });
+  }
+  stockfishMulti(s,number=2){
+    const multi=Math.min(number,s.legal.length);
+    if(multi<2)return this.stockfish(s).then(x=>[x]);
+    return this.cached('multi|'+this.fish.ms+'|'+this.fish.depth+'|'+s.fen+'|'+(s.gameMoves?.join(' ')||'')+'|'+multi,async()=>{
+      const lines=await this.fish.ask(s,[],null,multi);
+      if(lines.length!==multi||new Set(lines.map(x=>x.move)).size!==multi||lines.some(x=>!s.legal.includes(x.move)||!Number.isFinite(x.score)))throw new Error('Incomplete Stockfish alternatives');
+      return lines;
     });
   }
   async grade(s,move) {

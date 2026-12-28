@@ -30,3 +30,16 @@ test('real engine: accepted knight offer is evaluated from the correct side',asy
  const e=new Backends(null);
  try{const a=await evaluate(e,g.history({verbose:true}),30,1);console.log('knight offer',a);assert.ok(a.depth>=10);if(a.label.startsWith('Brilliant'))assert.equal(a.sacrifice.piece,'n');assert.ok(Number.isFinite(a.after))}finally{e.fish.reset()}
 })
+test('adaptive review: real missed mate still detected and verified',async()=>{
+ const {ReviewContext}=await import('../app/assets/coach.mjs');
+ const g=new Chess();g.loadPgn('1. f3 e5 2. g4 Nc6');const moves=g.history({verbose:true}),e=new Backends(null);
+ try{const q=await evaluate(e,moves,3,0,new ReviewContext(e,moves,0));console.log('adaptive mate',q);assert.equal(q.best,'d8h4');assert.equal(q.before,-99999);assert.ok(q.loss>=.1);assert.ok(q.puzzle)}
+ finally{e.fish.reset()}
+})
+test('adaptive review: real engine legal candidate for knight offer',async()=>{
+ const {ReviewContext}=await import('../app/assets/coach.mjs');
+ const g=new Chess();g.loadPgn('1. d4 d5 2. c4 dxc4 3. e3 e6 4. Bxc4 Nc6 5. Nf3 Nf6 6. Nc3 Bb4 7. O-O O-O 8. Bd2 Bd6 9. Rc1 e5 10. d5 Nb4 11. a3 Na6 12. e4 Nc5 13. Bg5 a5 14. Re1 h6 15. Bh4 g5 16. Nxg5');
+ const moves=g.history({verbose:true}),e=new Backends(null);
+ try{const q=await evaluate(e,moves,30,0,new ReviewContext(e,moves,0));console.log('fast adaptive offer',q);assert.ok(Number.isFinite(q.after));if(q.label.startsWith('Brilliant'))assert.equal(q.sacrifice.piece,'n')}
+ finally{e.fish.reset()}
+})
