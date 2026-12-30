@@ -151,6 +151,7 @@ export function setupHome(state,back,redraw){
     const tabs=group(btn('Best line',()=>replay(q.pv,1)),btn('Played line',()=>replay(q.reply,1)));
     if(q.second)tabs.append(btn('Alternative',()=>replay(q.second,1)));
     if(back?.rank)tabs.append(btn('Maia',async()=>{try{const pos=snapshot(moves,moves.indexOf(m)),v=(await back.rank('maia',pos))[0].move;label.textContent='Maia · '+variation(pos.fen,[v])+(v===q.best?' · agrees with Stockfish':'')}catch{label.textContent='Maia unavailable'}}));
+    if(back?.rank)for(const [id,name] of [['rodent','Rodent IV'],['chessformer','Chessformer']])tabs.append(btn(name,async()=>{try{const pos=snapshot(moves,moves.indexOf(m)),v=(await back.rank(id,pos))[0].move;label.textContent=name+' · '+variation(pos.fen,[v])+(v===q.best?' · agrees with Stockfish':'')}catch{label.textContent=name+' unavailable'}}));
     lines.append(tabs,label,controls);
     if(q.skill){const skill=make('span',q.skill,'skillChip');card.querySelector('div').append(skill)}
     card.querySelector('div').append(askCoach('Game review. '+q.phase+'. '+q.theme+'. '+q.label+'. '+explain(m,q)+' Best line: '+q.pv+'. Played line: '+q.reply+'. Explain the key idea without inventing any move.',card.querySelector('p'),guided&&complete()&&autoAI.checked));extras.append(lines);

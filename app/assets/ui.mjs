@@ -6,7 +6,7 @@ import {Backends} from './backends.mjs';
 const $=id=>document.getElementById(id);
 const parts='PNBRQKpnbrqk';
 const names=['pawn','knight','bishop','rook','queen','king'];
-const labels={maia:'Maia 23M',scratch:'Scratch v2',stockfish:'Stockfish 19 Lite',hybrid:'Maia + Stockfish',mix:'Mix Move'};
+const labels={maia:'Maia 23M',scratch:'Scratch v2',stockfish:'Stockfish 19 Lite',hybrid:'Maia + Stockfish',mix:'Mix Move',rodent:'Rodent IV',chessformer:'Chessformer v0'};
 const back=new Backends();
 const state=new Practice({pick:s=>back.choose(s),emit:render,matchPlanner:(s,m)=>back.timing(s,m),onOpponent:(s,m)=>back.grade(s,m)});
 let flipped=false,selected='',renderRevision=-1,renderedBoard='',refs={},refKey='',timer=null,selection='';
@@ -40,6 +40,8 @@ function renderArrows(s){
   $('scratch-key').hidden=s.mode!=='scratch';
   if(!$('show').checked||s.ended)return;
   const lines=[['stockfish','#84d94d','STOCKFISH'],['maia','#45aeea','MAIA']];
+  if(s.mode==='rodent')lines.push(['rodent','#ff9238','RODENT']);
+  if(s.mode==='chessformer')lines.push(['chessformer','#ff65ae','CF']);
   if(s.mode==='scratch')lines.push(['scratch','#bb88f3','SCRATCH V2']);
   const selectedEngineMove=state.readyMove||selection;
   if(selectedEngineMove&&!lines.some(([key])=>refs[key]===selectedEngineMove))lines.push(['selected','#a6aeb4','']);
@@ -81,7 +83,7 @@ function reference(s){
     }).catch(()=>{});
     use('maia',back.rank('maia',s).then(v=>v[0].move));
     use('stockfish',back.stockfish(s).then(v=>v.move));
-    if(s.mode==='scratch')use('scratch',back.rank('scratch',s).then(v=>v[0].move));
+    if(['scratch','rodent','chessformer'].includes(s.mode))use(s.mode,back.rank(s.mode,s).then(v=>v[0].move));
     if(s.mode==='mix'||s.mode==='hybrid'||s.mode==='stockfish')use('selected',back.choose(s));
   },150);
 }
@@ -112,7 +114,7 @@ function render(){
   $('live-elo').textContent=state.adaptive&&state.side!=='both'?(ready?
     'Opponent estimate: '+state.rating.estimate+' Elo · Active: '+s.elo[state.side==='w'?0:1]+' Elo':
     'Using your manual Elo until four opponent moves can be graded.'):'';  
-  $('modeHint').textContent=s.mode==='scratch'?'Scratch v2 is unfiltered: it can choose a losing move. The other arrows are references.':s.mode==='maia'?'Maia picks the Auto Play move. Stockfish cannot override it.':s.mode==='stockfish'?'Stockfish uses the selected Elo (minimum 1320). The green arrow shows its full-strength reference.':'These modes combine Maia’s shortlist and Stockfish locally.';
+  $('modeHint').textContent=s.mode==='rodent'?'Rodent IV uses a human-style personality and Elo from 800–2800.':s.mode==='chessformer'?'Chessformer predicts human moves using Elo and remaining time.':s.mode==='scratch'?'Scratch v2 is unfiltered: it can choose a losing move. The other arrows are references.':s.mode==='maia'?'Maia picks the Auto Play move. Stockfish cannot override it.':s.mode==='stockfish'?'Stockfish uses the selected Elo (minimum 1320). The green arrow shows its full-strength reference.':'These modes combine Maia’s shortlist and Stockfish locally.';
   $('moves').textContent=s.moves.length?s.moves.map((x,i)=>(i%2?'':(1+Math.floor(i/2))+'. ')+x).join(' '):'No moves yet';
   renderArrows(s);reference(s);
 }

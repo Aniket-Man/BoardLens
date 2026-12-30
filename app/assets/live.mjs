@@ -1,19 +1,23 @@
 import {reconnect} from './reconnect.mjs';
 import {saveGame} from './archive.mjs';
 import {settings,editLayout,names} from './layout.mjs';
+import {ENGINE_NAMES,ENGINE_LINES,COMPARISONS,comparisonEngines,engineLine,mergeLines} from './human-engines.mjs';
 import {hintLines} from './hints.mjs';
 import {Chess} from './lib/chess.mjs';
 import {Backends} from './backends.mjs';
 import {Tracker} from './tracker.mjs';
 const $=id=>document.getElementById(id), txt=(id,v)=>$(id).textContent=v, click=(id,fn)=>$(id).onclick=fn;
 const engines=new Backends(),tracker=new Tracker(),recent=new Map(),book=new Map();
-const modes={maia:'Most Likely Human',stockfish:'Stockfish',mix:'Mix Move',scratch:'Human Mistakes',hybrid:'Maia + Stockfish'};
-const cfg={silent:false,seconds:3,power:'Balanced',width:248,opacity:98,stroke:16,labels:true,palette:0,auto:true,interval:320,mode:'maia',side:'both',elo:[1100,1100],arrows:true,compare:true,orient:'auto',ms:750,depth:20,rights:'Auto',...JSON.parse(localStorage.getItem('hud')||'{}')};
+const modes={maia:'Most Likely Human',stockfish:'Stockfish',mix:'Mix Move',scratch:'Human Mistakes',hybrid:'Maia + Stockfish',rodent:'Rodent IV',chessformer:'Chessformer'};
+const cfg={silent:false,seconds:3,power:'Balanced',width:248,opacity:98,stroke:16,labels:true,palette:0,auto:true,interval:320,mode:'maia',side:'both',elo:[1100,1100],arrows:true,compare:true,comparison:'classic',personality:'dynamic',orient:'auto',ms:750,depth:20,rights:'Auto',...JSON.parse(localStorage.getItem('hud')||'{}')};
 // Assist state is always session-only, including after an upgrade from 0.4.
 cfg.silent=true;
 cfg.source=cfg.source||'both';
+if(!modes[cfg.mode])cfg.mode='maia';
+if(!COMPARISONS[cfg.comparison])cfg.comparison='classic';
 let enabled=false,returnTo=1,dragged=false;
-const sources={sf:'Stockfish',maia:'Maia',both:'Compare both',agree:'Agreement only'};
+const sources={main:'Main engine',sf:'Stockfish',maia:'Maia',rodent:'Rodent IV',chessformer:'Chessformer',both:'Stockfish + Maia',agree:'SF + Maia agreement',human:'Rodent IV + Chessformer',humanagree:'Rodent + Chessformer agreement',all:'All five engines'};
+if(!sources[cfg.source])cfg.source='main';
 let active=null,key='',rev=0,planned='',arrows=[],score='—',status='',paused=false,pinned=false,manual=false,lastFrame;
 const send=o=>globalThis.ChessVisionNative?.overlay?.(JSON.stringify(o)),cmd=(cmd,data={})=>send({cmd,...data});
 let hint=false,timer,awaiting=false,kind=1,lastMs=0,held=false,downAt=0;
@@ -72,9 +76,9 @@ function enableSheet(){
  sheet('Show a hint?',Object.entries(sources).sort(([a],[b])=>Number(b===cfg.source)-Number(a===cfg.source)).map(([id,title])=>[title,()=>{
     cfg.source=id;enabled=true;cfg.silent=true;update();requestHint();
   }]));
- const help=['Strongest move','Human-style move','Show both suggestions','Only if both choose the same move'];
+ const help=Object.fromEntries(Object.values(sources).map(x=>[x,x.includes('agreement')?'Only when moves match':x.includes('+')||x.includes('All')?'Independent move arrows':'One engine suggestion']));
  for(const b of $('choices').children){
-  b.dataset.explain=help[Object.values(sources).indexOf(b.textContent)];
+  b.dataset.explain=help[b.textContent];
  }
  txt('msg','Choose who suggests the move. Arrows hide after '+cfg.seconds+' seconds. Tap Hint again to repeat.');
 }
@@ -88,7 +92,7 @@ function hintSettings(){
  ['Auto-hide · '+cfg.seconds+' s',()=>menu('Seconds','seconds',[1,2,3,5,10])]]);
  $('choices').className='sources';
  for(const b of $('choices').children)if(b.textContent.startsWith('✓'))b.className='chosen';
- txt('msg','Green · Stockfish   Blue · Maia   Gold · both agree. Agreement only hides differing moves.');
+ txt('msg','SF green · Maia blue · Rodent orange · Chessformer pink · Scratch purple · shared move gold.');
 }
 function san(move){if(!move)return '—';try{return new Chess(tracker.game.fen()).move({from:move.slice(0,2),to:move.slice(2,4),promotion:move[4]}).san}catch{return move}}
 function show(){
@@ -101,17 +105,17 @@ function show(){
  rail();txt('hint',hint?'Hide':awaiting?'Cancel':'Hint');
  $('bubble').style.borderColor=paused?'#9194ab':!active?'#ff7883':!turn?'#fbc862':awaiting?'#bf98fa':'#73efbc';
  txt('time',hide?'':lastMs?lastMs+' ms':'');
- txt('caption',hide?(paused?'Paused':!active?'Waiting for board':!turn?'Choose White or Black':status.includes('unavailable')?'Engine unavailable':'Moves saved locally'):planned?(cfg.silent?arrows.map(l=>l[1]+' '+san(l[0])).join(' · '):modes[cfg.mode]+' · '+planned):status);
+ txt('caption',hide?(paused?'Paused':!active?'Waiting for board':!turn?'Choose White or Black':status.includes('unavailable')?'Engine unavailable':'Moves saved locally'):planned?(cfg.silent?arrows.map(l=>l[1]+' '+san(l[0])).join(' · '):arrows.map(l=>l[1]+' '+san(l[0])).join(' · ')+(status.startsWith('Unavailable')?' · '+status:'')):status);
  if(!active)return;
  txt('note',book.get(active.placement)?'PGN matched':side?(manual?'Manual turn':tracker.reason):tracker.reason?.startsWith('Highlight')?tracker.reason:'Choose the side to move');
  let lines=cfg.silent?arrows.slice():cfg.compare?arrows.slice():[];
- if(!cfg.silent&&planned&&!lines.some(l=>l[0]===planned))lines.push([planned,'MOVE',cfg.mode==='maia'?1:cfg.mode==='stockfish'?0:cfg.mode==='scratch'?2:3]);
+ if(!cfg.silent&&planned&&!lines.some(l=>l[0]===planned))lines.push([planned,ENGINE_LINES[cfg.mode][0],ENGINE_LINES[cfg.mode][1]]);
  if(!hide&&lines.length&&(cfg.silent||cfg.arrows)&&tracker.game&&!JSON.parse(localStorage.track7Overlay||'{}').assist)saveGame(tracker.game,'Overlay',active.black?'b':'w',true);
- lines=lines.map(l=>lines.filter(x=>x[0]===l[0]).length>1?[l[0],'=',3]:l);send({placement:active.placement,black:active.black,arrows:hide?[]:cfg.silent?lines:cfg.arrows?lines:[],text:hide?'Tracking':status,seconds:cfg.silent&&hint?cfg.seconds:0});
+ lines=mergeLines(lines);send({placement:active.placement,black:active.black,arrows:hide?[]:cfg.silent?lines:cfg.arrows?lines:[],text:hide?'Tracking':status,seconds:cfg.silent&&hint?cfg.seconds:0});
 }
 function analyze(){
  if(!active||paused)return;
- const p=tracker.snapshot(cfg.mode,cfg.elo.slice());
+ const p=tracker.snapshot(cfg.mode,cfg.elo.slice());if(p){p.personality=cfg.personality;p.searchMs=cfg.ms;}
  const k=JSON.stringify([p?.fen,active.placement,active.black,cfg]);if(key===k)return;
  key=k;lastMs=0;const id=++rev,t=performance.now();planned='';arrows=[];score='—';txt('time','');
  if(!p){awaiting=false;status='Turn unknown · choose White or Black';show();return;}
@@ -129,15 +133,25 @@ function analyze(){
   }).catch(()=>{if(id===rev){if(awaiting)feedback('Hint unavailable. Tap to retry.');conceal();status='Engine unavailable';show()}});
   return;
  }
- const ref=cfg.silent&&cfg.mode!=='stockfish'?null:engines.stockfish(p);
- function line(move,label,index){if(id!==rev||!p.legal.includes(move))return;arrows.push([move,label,index]);show();}
- ref?.then(r=>{if(id!==rev)return;const cp=r.score*(p.turn==='w'?1:-1);score=r.score==null?'—':Math.abs(cp)>95000?(cp<0?'−':'')+'M'+(100000-Math.abs(cp)):(cp>=0?'+':'')+(cp/100).toFixed(2);line(r.move,'SF',0)}).catch(()=>{});
- if(!cfg.silent&&cfg.compare)engines.rank('maia',p).then(r=>line(r[0].move,'MAIA',1)).catch(()=>{});
- if(!cfg.silent&&cfg.mode==='scratch')engines.rank('scratch',p).then(r=>line(r[0].move,'V2',2)).catch(()=>{});
- (cfg.mode==='stockfish'?ref.then(r=>r.move):engines.choose(p)).then(move=>{
- if(id!==rev||!p.legal.includes(move))return;
- planned=move;status=side+' to move · '+move;lastMs=Math.round(performance.now()-t);if(awaiting)reveal();else show();
- }).catch(()=>{if(id===rev){status='Engine unavailable · retry';conceal();show()}});
+ const selected=cfg.mode;
+ const ids=comparisonEngines(selected,cfg.compare?cfg.comparison:'main');
+ const errors=[];
+ const ref=engines.stockfish(p);
+ ref.then(r=>{if(id!==rev)return;const cp=r.score*(p.turn==='w'?1:-1);score=r.score==null?'—':Math.abs(cp)>95000?(cp<0?'−':'')+'M'+(100000-Math.abs(cp)):(cp>=0?'+':'')+(cp/100).toFixed(2);show()}).catch(()=>{});
+ // Main choice is independent; reference lines never override it.
+ const tasks=ids.map(async engineId=>{
+  try{
+   const l=await engineLine(engines,p,engineId);
+   if(id!==rev)return;
+   arrows.push(l);
+   if(engineId===selected){planned=l[0];lastMs=Math.round(performance.now()-t);status=side+' to move · '+planned;}
+   show();
+  }catch{
+   if(id!==rev)return;errors.push(ENGINE_NAMES[engineId]);
+   status='Unavailable: '+errors.join(', ');show();
+  }
+ });
+ Promise.all(tasks).then(()=>{if(id===rev){status=errors.length?'Unavailable: '+errors.join(', '):side+' to move · '+planned;show();}});
 }
 function remember(){
  if(!tracker.game)return;
@@ -195,7 +209,7 @@ globalThis.readLive=f=>{
 function clone({h,i}){const next=new Chess(h[0].before);for(const m of h.slice(0,i))next.move(m);return next;}
 globalThis.liveTurn=s=>{if(!active){feedback('Find a board first');return}const same=tracker.game?.turn()===s;
  if(!tracker.turn(s)){feedback('That side cannot legally move');return}conceal();manual=true;if(!same&&cfg.rights!=='Auto')rights();remember();key='';analyze()};
-globalThis.setLiveMode=m=>{cfg.mode=m;update()};
+globalThis.setLiveMode=m=>{if(modes[m]){cfg.mode=m;cfg.source='main';update()}};
 globalThis.clearLive=hard=>{conceal();lastMs=0;active=null;lastFrame=null;key='';arrows=[];rev++;planned='';score='—';status=paused?'Paused':'Waiting for board';txt('time','');if(hard){tracker.reset();recent.clear()}show()};
 globalThis.message=s=>{signal=s.includes('Verifying')?'recover':'waiting';txt('note',s);setSignal()};
 function update(){
@@ -205,10 +219,10 @@ function update(){
  const saved=localStorage.getItem('hud');const value=JSON.stringify(cfg);
  if(saved&&saved!==value)localStorage.setItem('hud.undo',saved);
  localStorage.setItem('hud',value);engines.fish.ms=ui.eco||cfg.silent&&cfg.power==="Balanced"?Math.min(cfg.ms,350):cfg.ms;engines.fish.depth=cfg.depth;
- txt('name',modes[cfg.mode]);txt('tag',cfg.mode==='scratch'?'Scratch v2':cfg.mode==='stockfish'?'Stockfish 19 Lite':'Maia-3 23M');
+ txt('name',modes[cfg.mode]);txt('tag',cfg.mode==='rodent'?'Rodent IV · '+cfg.personality:cfg.mode==='chessformer'?'Chessformer v0 · INT8':cfg.mode==='scratch'?'Scratch v2':cfg.mode==='stockfish'?'Stockfish 19 Lite':'Maia-3 23M');
  $('white').value=cfg.elo[0];$('black').value=cfg.elo[1];
  for(const b of document.querySelectorAll('[data-s]'))b.className=cfg.side===b.dataset.s?'on':'';
- txt('arrows',cfg.arrows?'Arrows On':'Arrows Off');for(const id of ['arrows','compare'])$(id).className=cfg[id]?'teal':'';
+ txt('arrows',cfg.arrows?'Arrows On':'Arrows Off');for(const id of ['arrows','compare'])$(id).className=cfg[id]?'teal':'';txt('compare',cfg.compare?COMPARISONS[cfg.comparison]:'Main engine only');
  analyze();
 }
 function size(n){
@@ -246,7 +260,9 @@ for(const id of ['pause','mp'])click(id,pause);
 for(const id of ['find','select'])click(id,()=>{if(paused)pause();clearLive(true);message('Looking for board…');size(1);cmd(id)});
 for(const s of ['w','b'])click(s,()=>liveTurn(s));
 for(const b of document.querySelectorAll('[data-s]'))b.onclick=()=>{cfg.side=b.dataset.s;update()};
-for(const id of ['compare','arrows'])click(id,()=>{cfg[id]=!cfg[id];update()});
+click('arrows',()=>{cfg.arrows=!cfg.arrows;update()});
+function compareMenu(){sheet('Compare engine lines',Object.entries(COMPARISONS).map(([k,v])=>[(cfg.comparison===k?'✓  ':'')+v,()=>{cfg.comparison=k;cfg.compare=k!=='main';if(cfg.silent)cfg.source=({main:'main',classic:'both',human:'human',all:'all'})[k];update()}]))}
+click('compare',compareMenu);
 for(const id of ['offline','setup'])click(id,()=>{if(!paused)pause();size(2);cmd('practice',{...cfg,setup:id==='setup'})});
 click('copy',()=>{if(tracker.game&&active){cmd('copy',{fen:tracker.game.fen()});message('FEN copied')}else message('Choose the turn first')});
 function closeSheet(){$('sheet').hidden=true;cmd('focus',{on:false});if(returnTo!==kind)size(returnTo)}
@@ -257,7 +273,7 @@ function sheet(title,choices){
  $('sheet').scrollTop=0;
 }
 click('back',closeSheet);
-click('mode',()=>sheet('Move mode',Object.entries(modes).map(([k,v])=>[(cfg.mode===k?'✓  ':'')+v,()=>setLiveMode(k)])));
+click('mode',()=>sheet('Main engine',Object.entries(modes).map(([k,v])=>[(cfg.mode===k?'✓  ':'')+v,()=>setLiveMode(k)])));
 for(const [i,n] of ['white','black'].entries())$(n).onchange=()=>{cfg.elo[i]=Math.max(400,Math.min(2800,Math.round(+$(n).value)));update()};
 document.addEventListener('pointerdown',e=>{if(e.target.matches('input,textarea'))cmd('focus',{on:true})});
 document.onfocusin=e=>{if(e.target.matches('input,textarea'))cmd('focus',{on:true})};
@@ -270,6 +286,9 @@ click('silent',()=>sheet('Display mode',[
 ]));
 click('hint',requestHint);
 const preferences=[
+ ['Main engine · '+modes[cfg.mode],()=>$('mode').click()],
+ ['Compare engine lines',compareMenu],
+ ['Rodent personality · '+cfg.personality,()=>menu('Rodent personality','personality',['dynamic','default','defender'])],
  ['Game history & review',()=>historySheet()],
  ['Clock clues',()=>{sheet('Clock clues',[['Set White clock',()=>{size(1);cmd('clock',{i:0})}],['Set Black clock',()=>{size(1);cmd('clock',{i:1})}],['Remove clocks',()=>cmd('clock',{i:-1})]]);txt('msg','Tap each clock in turn. Clock changes must agree with last-move highlights. Recalibrate after rotation.')}],
  ['Hint duration · '+cfg.seconds+' s',()=>menu('Seconds','seconds',[1,2,3,5,10])],
@@ -291,7 +310,7 @@ const preferences=[
  ['Minimize to knight',()=>size(2)],['Clear PGN',()=>{book.clear();clearLive(true);message('PGN cleared')}]
 ]; 
 function prefs(label,keys){sheet(label,preferences.filter(([k])=>keys.some(prefix=>k.startsWith(prefix))))}
-click('more',()=>prefs('Analysis',['Search','Depth','White Elo','Black Elo','Silent','Diagnostics']));
+click('more',()=>prefs('Analysis',['Main engine','Compare','Rodent personality','Search','Depth','White Elo','Black Elo','Silent','Diagnostics']));
 function newButton(id,label,fn){
  const b=document.createElement('button');b.id=id;b.textContent=label;b.onclick=fn;return b;
 }

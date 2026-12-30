@@ -1,6 +1,6 @@
 import {thinkSeconds,Rating} from './match.mjs';
 import {Chess} from './lib/chess.mjs';
-export const MODES=['maia','scratch','stockfish','hybrid','mix'];
+export const MODES=['maia','scratch','stockfish','hybrid','mix','rodent','chessformer'];
 export const code=m=>m.from+m.to+(m.promotion||'');
 export const fen=g=>g.fen({forceEnpassantSquare:true});
 export class Practice {
@@ -13,7 +13,7 @@ export class Practice {
   }
   snapshot(){const h=this.game.history({verbose:true}); return {fen:fen(this.game), history:h.length?[h[0].before,...h.map(m=>m.after).slice(0,-1),fen(this.game)]:[fen(this.game)],
     turn:this.game.turn(),inCheck:this.game.isCheck(),legal:this.game.moves({verbose:true}).map(code),mode:this.mode,elo:this.rating.effective(this.elo,this.side,this.adaptive),
-    ended:this.game.isGameOver(),moves:h.map(m=>m.san),last:h.at(-1)||null,revision:this.revision};}
+    clockSeconds:[this.seconds('w'),this.seconds('b')],incrementSeconds:0,ended:this.game.isGameOver(),moves:h.map(m=>m.san),last:h.at(-1)||null,revision:this.revision};}
   canPlay(){return this.playing&&!this.game.isGameOver()&&(this.side==='both'||this.side===this.game.turn());}
   seconds(side=this.game.turn()){
     const i=side==='w'?0:1;

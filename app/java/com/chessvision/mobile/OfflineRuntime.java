@@ -80,8 +80,8 @@ final class OfflineRuntime {
     private Policy policy(String mode) throws Exception {
         Policy existing=policies.get(mode);
         if(existing!=null)return existing;
-        String file=switch(mode){case "maia" -> "maia3-23m.onnx";case "scratch" -> "scratch-policy-v2.onnx";default->throw new IllegalArgumentException("Unknown model");};
-        File local=new File(context.getCacheDir(),"cv100-"+file);
+        String file=switch(mode){case "maia" -> "maia3-23m.onnx";case "scratch" -> "scratch-policy-v2.onnx";case "chessformer" -> "chessformer-v0-int8.onnx";default->throw new IllegalArgumentException("Unknown model");};
+        File local=new File(context.getCacheDir(),(mode.equals("chessformer")?"cf160-":"cv100-")+file);
         if(!local.isFile()){
             File staging=File.createTempFile("onnx_",".partial",context.getCacheDir());
             try{
@@ -96,6 +96,20 @@ final class OfflineRuntime {
         Policy p=new Policy(local.getAbsolutePath());
         policies.put(mode,p);
         return p;
+    }
+    private RodentClient rodent() throws IOException {
+        File root=new File(context.getFilesDir(),"rodent-v4");
+        File dir=new File(root,"personalities");if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Rodent data directory");
+        for(String name:new String[]{"basic.ini","default.txt","dynamic.txt","defender.txt"}){
+            File local=new File(dir,name);
+            if(!local.isFile()){
+                File tmp=File.createTempFile("rodent",".part",dir);
+                try{try(var in=context.getAssets().open("rodent/personalities/"+name);var out=new FileOutputStream(tmp)){byte[] buf=new byte[8192];for(int n;(n=in.read(buf))!=-1;)out.write(buf,0,n);}
+                    if(!tmp.renameTo(local))throw new IOException("Rodent data unavailable");
+                }finally{tmp.delete();}
+            }
+        }
+        return new RodentClient(new File(context.getApplicationInfo().nativeLibraryDir,"librodent.so").getAbsolutePath(),root);
     }
     private static float[] floats(JSONArray j,int n) throws Exception{
         if(j.length()!=n)throw new IOException("Wrong tensor size");
@@ -139,14 +153,23 @@ final class OfflineRuntime {
                         JSONObject q=new JSONObject(raw);
                         int n=q.getInt("count");
                         if(n<1||n>256)throw new IOException("Bad legal move count");
-                        Policy p=policy(mode);
                         float[] scores;
-                        if("maia".equals(mode)){
+                        if("rodent".equals(mode)){
+                            JSONArray moves=q.getJSONArray("moves");
+                            if(moves.length()!=n)throw new IOException("Wrong move count");
+                            String move=rodent().bestMove(q.getString("fen"),q.getInt("elo"),q.getInt("ms"),q.getString("personality"));
+                            scores=new float[n];boolean found=false;
+                            for(int i=0;i<n;i++)if(move.equals(moves.getString(i))){scores[i]=1;found=true;}
+                            if(!found)throw new IOException("Rodent returned illegal move");
+                        }else if("chessformer".equals(mode)){
+                            scores=policy(mode).chessformer(longs(q.getJSONArray("meta"),6),longs(q.getJSONArray("pieces"),128),floats(q.getJSONArray("ratings"),2),floats(q.getJSONArray("clocks"),3),longs(q.getJSONArray("froms"),16),longs(q.getJSONArray("promos"),48),longs(q.getJSONArray("indices"),n*4));
+                        }else if("maia".equals(mode)){
+                            Policy p=policy(mode);
                             long[] l=longs(q.getJSONArray("indices"),n);
                             int[] k=new int[n];for(int i=0;i<n;i++)k[i]=Math.toIntExact(l[i]);
                             scores=p.maia(floats(q.getJSONArray("tokens"),6144),q.getInt("player"),q.getInt("opponent"),k);
                         }else{
-                            scores=p.scratch(longs(q.getJSONArray("board"),192),floats(q.getJSONArray("meta"),18),longs(q.getJSONArray("legal"),256),n);
+                            scores=policy(mode).scratch(longs(q.getJSONArray("board"),192),floats(q.getJSONArray("meta"),18),longs(q.getJSONArray("legal"),256),n);
                         }
                         JSONArray a=new JSONArray();
                         for(float f:scores)a.put((double)f);

@@ -1,10 +1,12 @@
-// A comparison must use independent predictions on the same legal position.
+import {engineLine,HINT_ENGINES,mergeLines} from './human-engines.mjs';
+// Independent predictions on the exact same legal position.
 export async function hintLines(engine,position,source){
- const fish=()=>engine.stockfish(position).then(x=>x.move);
- const maia=()=>engine.rank('maia',position).then(x=>x[0]?.move);
- const [a,b]=await Promise.all([source==='maia'?null:fish(),source==='sf'?null:maia()]);
- if((source!=='maia'&&!position.legal.includes(a))||(source!=='sf'&&!position.legal.includes(b)))throw Error('Invalid hint');
- if(a&&a===b)return [[a,'BOTH',3]];
- if(source==='agree')return [];
- return [a&&[a,'SF',0],b&&[b,'MAIA',1]].filter(Boolean);
+ const ids=(HINT_ENGINES[source]||HINT_ENGINES.main).map(id=>id==='main'?position.mode:id);
+ const lines=await Promise.all(ids.map(id=>engineLine(engine,position,id)));
+ if(source==='agree'||source==='humanagree'){
+  if(lines[0][0]!==lines[1][0])return [];
+ }
+ const result=mergeLines(lines);
+ if((source==='both'||source==='agree')&&result.length===1)return [[result[0][0],'BOTH',3]];
+ return result;
 }
