@@ -1,0 +1,28 @@
+{
+  "settings": {
+    "train": 256,
+    "test": 128,
+    "batch": 16,
+    "threads": 6,
+    "lr": 0.0001,
+    "weights": "base.safetensors",
+    "device": "cpu"
+  },
+  "before": {
+    "top1": 0.265625,
+    "top3": 0.546875,
+    "nll": 2.5441560907056555
+  },
+  "parameters_with_grad": 314624966,
+  "after": {
+    "top1": 0.265625,
+    "top3": 0.5625,
+    "nll": 2.5196907273493707
+  },
+  "seconds": 2237.681044101715,
+  "compressed": {
+    "top1": 0.265625,
+    "top3": 0.5625,
+    "nll": 2.5198335548629984
+  }
+}

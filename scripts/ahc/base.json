@@ -1,0 +1,45 @@
+{
+ "architecture": {
+  "cond_dim": 64,
+  "elo_dim": 128,
+  "gab_compress": 32,
+  "gab_head_dim": 128,
+  "gab_hidden": 128,
+  "head_dim": 32,
+  "mlp_mult": 2,
+  "n_layers": 22,
+  "policy_dim": null,
+  "qk_norm": true,
+  "qk_norm_eps": 1e-05,
+  "square_embedding": false,
+  "wdl_hidden": 128,
+  "width": 1280
+ },
+ "defaults": {
+  "elo": 2578.0,
+  "rating_system": "fide",
+  "time_control": "classical"
+ },
+ "display_name": "DSC-315M",
+ "encoding_version": "dsc-encoding-v1",
+ "export": {
+  "date": "2026-12-11T01:46:57Z",
+  "package_version": "0.2.0.dev0",
+  "tool": "scripts/dsc_release/export_checkpoint.py",
+  "torch": "2.10.0"
+ },
+ "format": "chessds-dsc-v1",
+ "mode": "history",
+ "model_id": "dsc-315m-v1",
+ "parameters": 314624966,
+ "size": "315m",
+ "source": {
+  "checkpoint_sha256": "bb83f65f5f2bf94fe72d5f5b8bc18c0db1f0f94120e1a8f52151d5016aa4d636",
+  "run": "dsc315h-20261128-h315-ft",
+  "samples": 71491584,
+  "step": 17454
+ },
+ "status": "public release v1",
+ "weights_file": "dsc-315m-v1.safetensors",
+ "weights_sha256": "78f1fe143b33bdcb4731908de7ec319a6732b202d8f143b3c4424894ba0e2f03"
+}

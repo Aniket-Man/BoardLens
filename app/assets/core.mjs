@@ -1,6 +1,6 @@
 import {thinkSeconds,Rating} from './match.mjs';
 import {Chess} from './lib/chess.mjs';
-export const MODES=['maia','scratch','stockfish','hybrid','mix'];
+export const MODES=['maia','scratch','stockfish','hybrid','mix','ahc'];
 export const code=m=>m.from+m.to+(m.promotion||'');
 export const fen=g=>g.fen({forceEnpassantSquare:true});
 export class Practice {

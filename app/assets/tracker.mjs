@@ -72,6 +72,7 @@ export class Tracker {
  snapshot(mode,elo=[1100,1100]){
   if(!this.game)return null;
   const g=this.game,h=g.history({verbose:true}),fen=g.fen({forceEnpassantSquare:true});
-  return {fen,mode,elo,history:[...h.slice(-7).map(m=>m.before),fen],turn:g.turn(),inCheck:g.isCheck(),legal:g.moves({verbose:true}).map(code),ended:g.isGameOver()};
+  return {fen,mode,elo,history:[...h.map(m=>m.before),fen],turn:g.turn(),inCheck:g.isCheck(),legal:g.moves({verbose:true}).map(code),ended:g.isGameOver()};
  }
 }
+

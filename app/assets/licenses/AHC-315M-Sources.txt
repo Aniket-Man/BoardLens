@@ -1,0 +1,7 @@
+AHC pilot is based on ChessDS DSC-315M v1 by Albert W. Hamood (ChessDS).
+Original weights: https://huggingface.co/ChessDS/DSC-315M
+Weight license: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Changes: supervised pilot fine-tune, blockwise delta distribution, ONNX conversion and INT8 quantization.
+Original Python source: https://github.com/ChessDS/chessds-dsc (GPL-3.0-or-later)
+Corresponding source and exact weight deltas: https://github.com/Aniket-Man/BoardLens/tree/ahc-315m/scripts/ahc
+No endorsement implied. AHC predicts human moves, not guaranteed best moves or calibrated playing Elo.

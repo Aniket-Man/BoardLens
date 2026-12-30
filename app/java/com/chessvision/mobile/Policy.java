@@ -46,5 +46,14 @@ public final class Policy implements AutoCloseable {
             return slice(result,indices);
         }
     }
+    public float[] ahc(float[] tokens, float[] ratings, long history, int[] indices) throws OrtException {
+        if(history<0||history>7||ratings.length!=2||tokens.length!=6656)throw new IllegalArgumentException("Bad DSC input");
+        try (var a=OnnxTensor.createTensor(env,FloatBuffer.wrap(tokens),new long[]{1,64,104});
+             var b=OnnxTensor.createTensor(env,FloatBuffer.wrap(ratings),new long[]{1,2});
+             var c=OnnxTensor.createTensor(env,LongBuffer.wrap(new long[]{history}),new long[]{1});
+             var result=session.run(inputs("tokens",a,"ratings",b,"history_count",c))) {
+            return slice(result,indices);
+        }
+    }
     @Override public void close() throws OrtException { session.close(); }
 }

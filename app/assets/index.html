@@ -17,12 +17,12 @@
 <section class="board-card" aria-label="Chess game">
 <div class="board-top"><strong id="turn">White to move</strong><button id="flip" type="button" aria-label="Flip board">↕ Flip</button></div>
 <div class="board-wrap"><div class="board" id="board"></div><svg id="arrows" viewBox="0 0 800 800" aria-hidden="true"></svg></div>
-<div class="legend" id="legend"><span class="swatch sf">Stockfish</span><span class="swatch maia">Maia</span><span class="swatch scratch" id="scratch-key" hidden>Scratch v2</span></div>
+<div class="legend" id="legend"><span class="swatch sf">Stockfish</span><span class="swatch maia">Maia</span><span class="swatch ahc" id="ahc-key" hidden>AHC 315M</span><span class="swatch scratch" id="scratch-key" hidden>Scratch v2</span></div>
 </section>
 <section class="panel" aria-label="Practice Auto Play settings">
 <div class="panel-title"><div><h2>Play against the engine</h2><p id="status" role="status" aria-live="polite">Paused. Make a move or start Auto Play.</p></div><button id="start" class="primary">Start</button></div>
 <details id="practiceOptions"><summary>Opponent, clock and hints</summary><label class="full">Engine mode <select id="mode">
-<option value="maia">Most Likely Human · Maia 23M</option><option value="scratch">Human Mistakes · Scratch v2</option><option value="stockfish">Stockfish 19 Lite</option><option value="hybrid">Maia + Stockfish</option><option value="mix">Mix Move</option>
+<option value="maia">Most Likely Human · Maia 23M</option><option value="ahc">AHC 315M · Human prediction</option><option value="scratch">Human Mistakes · Scratch v2</option><option value="stockfish">Stockfish 19 Lite</option><option value="hybrid">Maia + Stockfish</option><option value="mix">Mix Move</option>
 </select></label>
 <label class="full">Engine plays<select id="side"><option value="b">Black only</option><option value="w">White only</option><option value="both">Both sides</option></select></label>
 <div class="pair"><label>White Elo<input id="white" type="number" min="400" max="2800" step="1" inputmode="numeric" value="1100"></label><label>Black Elo<input id="black" type="number" min="400" max="2800" step="1" inputmode="numeric" value="1100"></label></div>

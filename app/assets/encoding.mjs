@@ -23,6 +23,30 @@ export function encode(mode,s){
   const count=s.legal.length;
   if(count<1||count>256)throw new Error('No supported legal moves.');
   const [player,opponent]=cur.white?s.elo:[s.elo[1],s.elo[0]];
+  if(mode==='ahc'){
+    // DSC v1: newest board first; every historical board uses current mover orientation.
+    const boards=s.history?.length?s.history:[s.fen];
+    const past=boards.slice(-8).reverse().map(parse);
+    const real=past.length-1;
+    while(past.length<8)past.push(past.at(-1));
+    const tokens=new Array(6656).fill(0);
+    past.forEach((p,i)=>perspective(p,cur.white).forEach((q,j)=>{if(q)tokens[j*104+i*12+q-1]=1;}));
+    const castles=cur.white?'KQkq':'kqKQ';
+    const ep=cur.ep!=='-'&&s.legal.some(m=>m.slice(2,4)===cur.ep&&
+      cur.a[square(m.slice(0,2))]===(cur.white?1:7)&&m[0]!==m[2]);
+    const posKey=f=>f===s.fen?parts.slice(0,4).join(' '):f.split(' ').slice(0,4).join(' ');
+    const parts=s.fen.split(' ');if(!ep)parts[3]='-';
+    const repetitions=boards.filter(f=>posKey(f)===posKey(parts.join(' '))).length;
+    for(let j=0;j<64;j++){
+      for(let k=0;k<4;k++)tokens[j*104+96+k]=Number(cur.castles.includes(castles[k]));
+      tokens[j*104+101]=Number(repetitions>=2);
+      tokens[j*104+102]=Number(repetitions>=3);
+      tokens[j*104+103]=Math.min(cur.half,100);
+    }
+    if(ep)tokens[(square(cur.ep)^(cur.white?0:56))*104+100]=1;
+    return {count,tokens,ratings:[player,opponent],historyCount:real,
+      indices:s.legal.map(m=>{const [a,b]=location(m,cur.white);return (a*64+b)*4+(m[4]?'qrbn'.indexOf(m[4]):0);})};
+  }
   if(mode==='maia'){
     const t=new Array(6144).fill(0);
     history(s.history,8).forEach((p,i)=>perspective(p,p.white).forEach((q,j)=>{if(q)t[j*96+i*12+q-1]=1;}));

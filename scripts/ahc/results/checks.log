@@ -1,0 +1,10 @@
+<UciProtocol (pid=18)>: stderr >> loading DSC model pilot.safetensors
+<UciProtocol (pid=18)>: stderr >> ChessDS DSC ahc-pilot: waiting for the model to finish loading (the first launch on a computer can take 10-20 seconds)
+<UciProtocol (pid=18)>: stderr >> ChessDS DSC ahc-pilot ready (main, cpu)
+PGN replay 104 Outcome(termination=<Termination.STALEMATE: 2>, winner=None)
+before 128 34 70
+after 128 34 72
+rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1 g1h3
+7k/P7/8/8/8/8/8/K7 w - - 0 1 a1b1
+r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1 e8d7
+7k/8/8/3pP3/8/8/8/K7 w - d6 0 2 a1a2

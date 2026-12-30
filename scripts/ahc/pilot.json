@@ -1,0 +1,30 @@
+{
+  "architecture": {
+    "cond_dim": 64,
+    "elo_dim": 128,
+    "gab_compress": 32,
+    "gab_head_dim": 128,
+    "gab_hidden": 128,
+    "head_dim": 32,
+    "mlp_mult": 2,
+    "n_layers": 22,
+    "policy_dim": null,
+    "qk_norm": true,
+    "qk_norm_eps": 1e-05,
+    "square_embedding": false,
+    "wdl_hidden": 128,
+    "width": 1280
+  },
+  "defaults": {
+    "elo": 2578.0,
+    "rating_system": "fide",
+    "time_control": "classical"
+  },
+  "encoding_version": "dsc-encoding-v1",
+  "format": "chessds-dsc-v1",
+  "mode": "history",
+  "model_id": "ahc-pilot",
+  "parameters": 314624966,
+  "weights_file": "pilot.safetensors",
+  "weights_sha256": "54fd5865099db3190e4c214defb29bbeb20bb451c6f3f6904a7632b527543e33"
+}

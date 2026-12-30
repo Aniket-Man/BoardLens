@@ -80,7 +80,7 @@ final class OfflineRuntime {
     private Policy policy(String mode) throws Exception {
         Policy existing=policies.get(mode);
         if(existing!=null)return existing;
-        String file=switch(mode){case "maia" -> "maia3-23m.onnx";case "scratch" -> "scratch-policy-v2.onnx";default->throw new IllegalArgumentException("Unknown model");};
+        String file=switch(mode){case "ahc" -> "ahc-315m-int8.onnx";case "maia" -> "maia3-23m.onnx";case "scratch" -> "scratch-policy-v2.onnx";default->throw new IllegalArgumentException("Unknown model");};
         File local=new File(context.getCacheDir(),"cv100-"+file);
         if(!local.isFile()){
             File staging=File.createTempFile("onnx_",".partial",context.getCacheDir());
@@ -92,6 +92,11 @@ final class OfflineRuntime {
                 }
                 if(!staging.renameTo(local))throw new IOException("Could not stage offline model");
             }finally{staging.delete();}
+        }
+        // Avoid keeping multiple large neural models resident simultaneously.
+        if("ahc".equals(mode)||policies.containsKey("ahc")){
+            for(Policy old:policies.values())old.close();
+            policies.clear();
         }
         Policy p=new Policy(local.getAbsolutePath());
         policies.put(mode,p);
@@ -141,7 +146,11 @@ final class OfflineRuntime {
                         if(n<1||n>256)throw new IOException("Bad legal move count");
                         Policy p=policy(mode);
                         float[] scores;
-                        if("maia".equals(mode)){
+                        if("ahc".equals(mode)){
+                            long[] l=longs(q.getJSONArray("indices"),n);
+                            int[] k=new int[n];for(int i=0;i<n;i++)k[i]=Math.toIntExact(l[i]);
+                            scores=p.ahc(floats(q.getJSONArray("tokens"),6656),floats(q.getJSONArray("ratings"),2),q.getInt("historyCount"),k);
+                        }else if("maia".equals(mode)){
                             long[] l=longs(q.getJSONArray("indices"),n);
                             int[] k=new int[n];for(int i=0;i<n;i++)k[i]=Math.toIntExact(l[i]);
                             scores=p.maia(floats(q.getJSONArray("tokens"),6144),q.getInt("player"),q.getInt("opponent"),k);

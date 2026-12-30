@@ -5,7 +5,7 @@ const lines={'e4':'B00 King’s Pawn','d4':'A40 Queen’s Pawn','c4':'A10 Englis
 export function opening(line){return Object.entries(lines).filter(([k])=>(line+' ').startsWith(k+' ')).sort((a,b)=>b[0].length-a[0].length)[0]?.[1]||'Unclassified'}
 export function snapshot(moves,i){
  const fen=moves[i].before,g=new Chess(fen);
- return {fen,turn:g.turn(),inCheck:g.isCheck(),elo:[1500,1500],history:moves.slice(Math.max(0,i-7),i+1).map(m=>m.before),legal:g.moves({verbose:true}).map(code)}
+ return {fen,turn:g.turn(),inCheck:g.isCheck(),elo:[1500,1500],history:moves.slice(0,i+1).map(m=>m.before),legal:g.moves({verbose:true}).map(code)}
 }
 export function play(g,u){return g.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]})}
 export function variation(fen,pv){

@@ -7,13 +7,13 @@ import {Backends} from './backends.mjs';
 import {Tracker} from './tracker.mjs';
 const $=id=>document.getElementById(id), txt=(id,v)=>$(id).textContent=v, click=(id,fn)=>$(id).onclick=fn;
 const engines=new Backends(),tracker=new Tracker(),recent=new Map(),book=new Map();
-const modes={maia:'Most Likely Human',stockfish:'Stockfish',mix:'Mix Move',scratch:'Human Mistakes',hybrid:'Maia + Stockfish'};
+const modes={ahc:'AHC 315M',maia:'Most Likely Human',stockfish:'Stockfish',mix:'Mix Move',scratch:'Human Mistakes',hybrid:'Maia + Stockfish'};
 const cfg={silent:false,seconds:3,power:'Balanced',width:248,opacity:98,stroke:16,labels:true,palette:0,auto:true,interval:320,mode:'maia',side:'both',elo:[1100,1100],arrows:true,compare:true,orient:'auto',ms:750,depth:20,rights:'Auto',...JSON.parse(localStorage.getItem('hud')||'{}')};
 // Assist state is always session-only, including after an upgrade from 0.4.
 cfg.silent=true;
 cfg.source=cfg.source||'both';
 let enabled=false,returnTo=1,dragged=false;
-const sources={sf:'Stockfish',maia:'Maia',both:'Compare both',agree:'Agreement only'};
+const sources={ahc:'AHC 315M',sf:'Stockfish',maia:'Maia',both:'Compare both',agree:'Agreement only'};
 let active=null,key='',rev=0,planned='',arrows=[],score='—',status='',paused=false,pinned=false,manual=false,lastFrame;
 const send=o=>globalThis.ChessVisionNative?.overlay?.(JSON.stringify(o)),cmd=(cmd,data={})=>send({cmd,...data});
 let hint=false,timer,awaiting=false,kind=1,lastMs=0,held=false,downAt=0;
@@ -72,7 +72,7 @@ function enableSheet(){
  sheet('Show a hint?',Object.entries(sources).sort(([a],[b])=>Number(b===cfg.source)-Number(a===cfg.source)).map(([id,title])=>[title,()=>{
     cfg.source=id;enabled=true;cfg.silent=true;update();requestHint();
   }]));
- const help=['Strongest move','Human-style move','Show both suggestions','Only if both choose the same move'];
+ const help=['AHC human-move prediction','Strongest move','Human-style move','Show both suggestions','Only if both choose the same move'];
  for(const b of $('choices').children){
   b.dataset.explain=help[Object.values(sources).indexOf(b.textContent)];
  }
@@ -88,7 +88,7 @@ function hintSettings(){
  ['Auto-hide · '+cfg.seconds+' s',()=>menu('Seconds','seconds',[1,2,3,5,10])]]);
  $('choices').className='sources';
  for(const b of $('choices').children)if(b.textContent.startsWith('✓'))b.className='chosen';
- txt('msg','Green · Stockfish   Blue · Maia   Gold · both agree. Agreement only hides differing moves.');
+ txt('msg','Green · Stockfish   Blue · Maia   Purple · AHC   Gold · both agree. Agreement only hides differing moves.');
 }
 function san(move){if(!move)return '—';try{return new Chess(tracker.game.fen()).move({from:move.slice(0,2),to:move.slice(2,4),promotion:move[4]}).san}catch{return move}}
 function show(){
@@ -105,7 +105,7 @@ function show(){
  if(!active)return;
  txt('note',book.get(active.placement)?'PGN matched':side?(manual?'Manual turn':tracker.reason):tracker.reason?.startsWith('Highlight')?tracker.reason:'Choose the side to move');
  let lines=cfg.silent?arrows.slice():cfg.compare?arrows.slice():[];
- if(!cfg.silent&&planned&&!lines.some(l=>l[0]===planned))lines.push([planned,'MOVE',cfg.mode==='maia'?1:cfg.mode==='stockfish'?0:cfg.mode==='scratch'?2:3]);
+ if(!cfg.silent&&planned&&!lines.some(l=>l[0]===planned))lines.push([planned,'MOVE',cfg.mode==='maia'?1:cfg.mode==='stockfish'?0:(cfg.mode==='scratch'||cfg.mode==='ahc')?2:3]);
  if(!hide&&lines.length&&(cfg.silent||cfg.arrows)&&tracker.game&&!JSON.parse(localStorage.track7Overlay||'{}').assist)saveGame(tracker.game,'Overlay',active.black?'b':'w',true);
  lines=lines.map(l=>lines.filter(x=>x[0]===l[0]).length>1?[l[0],'=',3]:l);send({placement:active.placement,black:active.black,arrows:hide?[]:cfg.silent?lines:cfg.arrows?lines:[],text:hide?'Tracking':status,seconds:cfg.silent&&hint?cfg.seconds:0});
 }
@@ -132,7 +132,8 @@ function analyze(){
  const ref=cfg.silent&&cfg.mode!=='stockfish'?null:engines.stockfish(p);
  function line(move,label,index){if(id!==rev||!p.legal.includes(move))return;arrows.push([move,label,index]);show();}
  ref?.then(r=>{if(id!==rev)return;const cp=r.score*(p.turn==='w'?1:-1);score=r.score==null?'—':Math.abs(cp)>95000?(cp<0?'−':'')+'M'+(100000-Math.abs(cp)):(cp>=0?'+':'')+(cp/100).toFixed(2);line(r.move,'SF',0)}).catch(()=>{});
- if(!cfg.silent&&cfg.compare)engines.rank('maia',p).then(r=>line(r[0].move,'MAIA',1)).catch(()=>{});
+ if(!cfg.silent&&cfg.compare&&cfg.mode!=='ahc')engines.rank('maia',p).then(r=>line(r[0].move,'MAIA',1)).catch(()=>{});
+ if(!cfg.silent&&cfg.mode==='ahc')engines.rank('ahc',p).then(r=>line(r[0].move,'AHC',2)).catch(()=>{});
  if(!cfg.silent&&cfg.mode==='scratch')engines.rank('scratch',p).then(r=>line(r[0].move,'V2',2)).catch(()=>{});
  (cfg.mode==='stockfish'?ref.then(r=>r.move):engines.choose(p)).then(move=>{
  if(id!==rev||!p.legal.includes(move))return;
@@ -205,7 +206,7 @@ function update(){
  const saved=localStorage.getItem('hud');const value=JSON.stringify(cfg);
  if(saved&&saved!==value)localStorage.setItem('hud.undo',saved);
  localStorage.setItem('hud',value);engines.fish.ms=ui.eco||cfg.silent&&cfg.power==="Balanced"?Math.min(cfg.ms,350):cfg.ms;engines.fish.depth=cfg.depth;
- txt('name',modes[cfg.mode]);txt('tag',cfg.mode==='scratch'?'Scratch v2':cfg.mode==='stockfish'?'Stockfish 19 Lite':'Maia-3 23M');
+ txt('name',modes[cfg.mode]);txt('tag',cfg.mode==='ahc'?'AHC 315M':cfg.mode==='scratch'?'Scratch v2':cfg.mode==='stockfish'?'Stockfish 19 Lite':'Maia-3 23M');
  $('white').value=cfg.elo[0];$('black').value=cfg.elo[1];
  for(const b of document.querySelectorAll('[data-s]'))b.className=cfg.side===b.dataset.s?'on':'';
  txt('arrows',cfg.arrows?'Arrows On':'Arrows Off');for(const id of ['arrows','compare'])$(id).className=cfg[id]?'teal':'';
