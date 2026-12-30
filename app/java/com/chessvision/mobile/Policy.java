@@ -46,6 +46,9 @@ public final class Policy implements AutoCloseable {
             return slice(result,indices);
         }
     }
+    private static Map<String,OnnxTensor> chessformerInputs(OnnxTensor a,OnnxTensor b,OnnxTensor c,OnnxTensor d,OnnxTensor e,OnnxTensor f){
+        Map<String,OnnxTensor> m=new HashMap<>();m.put("meta",a);m.put("pieces",b);m.put("ratings",c);m.put("clocks",d);m.put("froms",e);m.put("promos",f);return m;
+    }
     private static double logProbability(float[] logits,int i) {
         if(i<0||i>=logits.length)throw new IllegalArgumentException("Invalid Chessformer index");
         double max=-Double.MAX_VALUE;
@@ -60,7 +63,7 @@ public final class Policy implements AutoCloseable {
             var d=OnnxTensor.createTensor(env,FloatBuffer.wrap(clocks),new long[]{1,3});
             var e=OnnxTensor.createTensor(env,LongBuffer.wrap(froms),new long[]{1,16});
             var f=OnnxTensor.createTensor(env,LongBuffer.wrap(promos),new long[]{1,24,2});
-            var result=session.run(Map.of("meta",a,"pieces",b,"ratings",c,"clocks",d,"froms",e,"promos",f))) {
+            var result=session.run(chessformerInputs(a,b,c,d,e,f))) {
             float[][] first=(float[][])result.get(0).getValue();
             float[][][] second=(float[][][])result.get(1).getValue(),third=(float[][][])result.get(2).getValue();
             float[] out=new float[indices.length/4];

@@ -1,0 +1,39 @@
+--- a/sources/src/util.cpp
++++ b/sources/src/util.cpp
+@@ -28,9 +28,7 @@
+ #else
+     #include <unistd.h>
+     #include <sys/time.h>
+-    #ifndef ANDROID
+-        #include <wordexp.h>
+-    #endif
++
+ #endif
+ 
+ #include "rodent.h"
+@@ -338,23 +336,8 @@
+ 
+     printf_debug("env: %s = %s\n", env_name, env_path);
+ 
+-    wordexp_t p;
+-    switch (wordexp(env_path, &p, 0)) {
+-        case 0:
+-            break;
+-        case WRDE_NOSPACE:
+-            wordfree(&p);
+-        default:
+-            return false;
+-    }
+-    if (p.we_wordc != 1) { wordfree(&p); return false; }
+-
+-    printf_debug("env: go to '%s'\n", p.we_wordv[0]);
+-
+-    bool result = chdir(p.we_wordv[0]) == 0;
+-    wordfree(&p);
+-
+-    return result;
++    // BoardLens passes a literal app-private directory. Never expand shell syntax.
++    return chdir(env_path) == 0;
+ }
+ #endif
+ bool ChDir(const char *new_path) {

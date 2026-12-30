@@ -4,8 +4,9 @@ cd "$(dirname "$0")"
 cat third_party/ort.aar.part-* > third_party/ort.aar
 echo "04a4617a9c797cf49225595e45b5546081cb34c86ac817581141577d3b7dbfe2  third_party/ort.aar" | sha256sum -c -
 test -s app/assets/packs/index.json || { echo 'Run python3 scripts/restore-packs.py BoardLens-0.9.0.apk'; exit 1; }
+if [[ "${RODENT_PREBUILT:-0}" != 1 ]]; then bash native/build-rodent.sh; fi
+test -s out/lib/arm64-v8a/librodent.so
 if [[ -f native/build-android.sh ]]; then bash native/build-android.sh; fi
-bash native/build-rodent.sh
 SDK="${ANDROID_SDK_ROOT:-$(realpath ../android-sdk)}"
 BT="$SDK/build-tools/35.0.0"; API="$SDK/platforms/android-35/android.jar"
 out="$(pwd)/out"; tp="$(pwd)/third_party"; mkdir -p "$out/classes" "$out/dex"
