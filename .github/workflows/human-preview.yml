@@ -39,7 +39,7 @@ jobs:
           curl -fL --retry 3 https://codeload.github.com/edarsem/chessformer/tar.gz/e24db0a5df8fc67ff996b34074ac59f56c6aaf86 -o out/chessformer-source.tar.gz
           tar xzf out/chessformer-source.tar.gz -C out/chessformer-source --strip-components=1
           curl -fL --retry 3 https://huggingface.co/edarsem/chessformer/resolve/ddfbea8f5132b8bf8b402d75ef2107d62d1bf5c8/chessformer_v0.pt -o out/chessformer_v0.pt
-          sha256sum out/chessformer_v0.pt
+          echo '6b0d7081a1291b5c35505bc5969e32936e6a1025378a3602ad051b86d14c2ca2  out/chessformer_v0.pt' | sha256sum -c -
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.7.1
           python -m pip install python-chess==1.999 onnx==1.18.0 onnxruntime==1.22.0
           PYTHONPATH="$PWD/out/chessformer-source" python scripts/export-chessformer.py out/chessformer_v0.pt app/assets/models/chessformer-v0-int8.onnx | tee out/chessformer-validation.txt

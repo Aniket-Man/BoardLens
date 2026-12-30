@@ -90,7 +90,7 @@ with torch.no_grad():
         fixtures.append((args,[a.detach().numpy() for a in actual],legal,fs,ps))
     out=Path(sys.argv[2]);out.parent.mkdir(parents=True,exist_ok=True)
     fp=out.with_suffix('.fp32.onnx')
-    torch.onnx.export(model,fixtures[0][0],str(fp),input_names=names,output_names=['from_logits','to_logits','promo_logits'],opset_version=17,dynamo=False)
+    torch.onnx.export(model,tuple(fixtures[0][0]),str(fp),input_names=names,output_names=['from_logits','to_logits','promo_logits'],opset_version=17,dynamo=False)
     quantize_dynamic(str(fp),str(out),weight_type=QuantType.QInt8,op_types_to_quantize=['MatMul'],extra_options={'MatMulConstBOnly':True})
     session=ort.InferenceSession(str(out),providers=['CPUExecutionProvider'])
     for args,expected,legal,fs,ps in fixtures:
