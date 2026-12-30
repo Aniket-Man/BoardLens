@@ -409,7 +409,7 @@ public final class LiveOverlayService extends Service implements OfflineRuntime.
                 float[] v=new float[4];for(int j=0;j<4;j++){int k=j%2==0?m.charAt(j)-97:56-m.charAt(j);v[j]=((state.optBoolean("black")?7-k:k)+.5f)*u;}
                 float dx=v[2]-v[0],dy=v[3]-v[1],len=(float)Math.hypot(dx,dy);
                 c.save();c.translate(board.left+v[0],board.top+v[1]);c.rotate((float)Math.toDegrees(Math.atan2(dy,dx)));
-                paint.setStyle(Paint.Style.FILL);paint.setColor((palette==0?new int[]{0xff84ed48,0xff33bcff,0xffbf98fa,0xffffd575}:new int[]{0xffff9238,0xff00ebce,0xffff65ae,0xffffd575})[item.optInt(2)]);
+                paint.setStyle(Paint.Style.FILL);paint.setColor((palette==0?new int[]{0xff84ed48,0xff33bcff,0xffbf98fa,0xffffd575,0xffff9238,0xffff65ae}:new int[]{0xffff9238,0xff00ebce,0xffff65ae,0xffffd575,0xfff5a34a,0xffa7adff})[Math.max(0,Math.min(5,item.optInt(2)))]);
                 paint.setStrokeWidth(stroke*.01f*u);c.drawLine(0,0,len-.27f*u,0,paint);Path p=new Path();p.moveTo(len,0);p.lineTo(len-.35f*u,.26f*u);p.lineTo(len-.35f*u,-.26f*u);p.close();c.drawPath(p,paint);
                 paint.setColor(0xff101c20);paint.setTextSize(.135f*u);paint.setFakeBoldText(true);paint.setTextAlign(Paint.Align.CENTER);
                 if(dx<0)c.rotate(180,len*.41f,0);if(labels){String tag=item.optString(1);paint.setTextSize(Math.min(.135f*u,(len-.42f*u)/Math.max(1,tag.length())));c.drawText(tag,len*.41f,.05f*u,paint);}paint.setTextAlign(Paint.Align.LEFT);c.restore();

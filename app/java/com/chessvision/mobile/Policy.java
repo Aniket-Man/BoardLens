@@ -46,5 +46,33 @@ public final class Policy implements AutoCloseable {
             return slice(result,indices);
         }
     }
+    private static double logProbability(float[] logits,int i) {
+        if(i<0||i>=logits.length)throw new IllegalArgumentException("Invalid Chessformer index");
+        double max=-Double.MAX_VALUE;
+        for(float x:logits){if(!Float.isFinite(x))throw new IllegalArgumentException("Invalid Chessformer logit");max=Math.max(max,x);}
+        double sum=0;for(float x:logits)sum+=Math.exp(x-max);
+        return logits[i]-max-Math.log(sum);
+    }
+    public float[] chessformer(long[] meta,long[] pieces,float[] ratings,float[] clocks,long[] froms,long[] promos,long[] indices) throws OrtException {
+        try(var a=OnnxTensor.createTensor(env,LongBuffer.wrap(meta),new long[]{1,6});
+            var b=OnnxTensor.createTensor(env,LongBuffer.wrap(pieces),new long[]{1,32,4});
+            var c=OnnxTensor.createTensor(env,FloatBuffer.wrap(ratings),new long[]{1,2});
+            var d=OnnxTensor.createTensor(env,FloatBuffer.wrap(clocks),new long[]{1,3});
+            var e=OnnxTensor.createTensor(env,LongBuffer.wrap(froms),new long[]{1,16});
+            var f=OnnxTensor.createTensor(env,LongBuffer.wrap(promos),new long[]{1,24,2});
+            var result=session.run(Map.of("meta",a,"pieces",b,"ratings",c,"clocks",d,"froms",e,"promos",f))) {
+            float[][] first=(float[][])result.get(0).getValue();
+            float[][][] second=(float[][][])result.get(1).getValue(),third=(float[][][])result.get(2).getValue();
+            float[] out=new float[indices.length/4];
+            for(int i=0;i<out.length;i++){
+                int k=Math.toIntExact(indices[4*i]),to=Math.toIntExact(indices[4*i+1]),p=Math.toIntExact(indices[4*i+2]),promo=Math.toIntExact(indices[4*i+3]);
+                if(k<0||k>=16||froms[k]<0||froms[k]>=64||p>=24)throw new IllegalArgumentException("Invalid branch");
+                double score=logProbability(first[0],(int)froms[k])+logProbability(second[0][k],to);
+                if(p>=0){if(promos[2*p]!=k||promos[2*p+1]!=to)throw new IllegalArgumentException("Invalid promotion branch");score+=logProbability(third[0][p],promo);}
+                out[i]=(float)score;
+            }
+            return out;
+        }
+    }
     @Override public void close() throws OrtException { session.close(); }
 }

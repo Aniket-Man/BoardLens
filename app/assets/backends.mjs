@@ -75,9 +75,9 @@ export function bridge(){
     else p.resolve(values);
   };
   return (mode,data)=>new Promise((resolve,reject)=>{
-    if(!globalThis.ChessVisionNative?.request){reject(new Error('Open the installed Android app for Maia and Scratch.'));return;}
+    if(!globalThis.ChessVisionNative?.request){reject(new Error('Open the installed Android app for offline engines.'));return;}
     const n=++id;
-    const timer=setTimeout(()=>{pending.delete(n);reject(new Error('Model response timed out.'));},22000);
+    const timer=setTimeout(()=>{pending.delete(n);reject(new Error('Model response timed out.'));},45000);
     pending.set(n,{resolve,reject,timer});
     globalThis.ChessVisionNative.request(n,mode,JSON.stringify(data));
   });
@@ -91,7 +91,7 @@ export class Backends {
     }
     return this.cache.get(key);
   }
-  key(s){return [s.fen,s.elo,s.history.slice(-8)].join('|');}
+  key(s){return [s.fen,s.elo,(s.history||[]).slice(-8),s.personality,s.searchMs,s.clockSeconds?.map(x=>Math.floor(x/5)),s.incrementSeconds].join('|');}
   rank(kind,s){
     return this.cached(kind+'|'+this.key(s),async()=>{
       const v=await this.native(kind,encode(kind,s));
@@ -145,7 +145,7 @@ export class Backends {
     return gain>0?'quick':'';
   }
   async choose(s) {
-    if(s.mode==='maia'||s.mode==='scratch')return (await this.rank(s.mode,s))[0].move;
+    if(['maia','scratch','rodent','chessformer'].includes(s.mode))return (await this.rank(s.mode,s))[0].move;
     if(s.mode==='stockfish')return (await this.stockfish(s,[],Math.max(1320,s.elo[s.turn==='w'?0:1]))).move;
     const top=(await this.rank('maia',s)).slice(0,4);
     if(s.mode==='hybrid')return (await this.stockfish(s,top.map(x=>x.move))).move;
