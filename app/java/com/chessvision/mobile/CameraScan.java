@@ -15,6 +15,20 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private Camera camera;
     private CameraModel model;
+    private final int[] pixels=new int[960*960];
+    private boolean previousClear;
+    private long firstFrame;
+    private boolean waiting;
+    private void prepareModel(){
+        if(model!=null)return;
+        try(InputStream in=getAssets().open("models/camera.onnx")){
+            byte[] bytes=new byte[in.available()];
+            new DataInputStream(in).readFully(bytes);
+            model=new CameraModel(bytes);
+        }catch(Exception|LinkageError ignored){
+            // Surface the failure on the preview if the model is still unavailable.
+        }
+    }
     private TextureView preview;
     private FrameLayout frame;
     private TextView status;
@@ -50,6 +64,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
         body.addView(status);
         Button cancel=new Button(this);cancel.setText("Cancel");cancel.setOnClickListener(v->finish());body.addView(cancel);
         setContentView(body);
+        worker.execute(this::prepareModel);
         if(!allowed())requestPermissions(new String[]{android.Manifest.permission.CAMERA},17);
     }
     private TextView label(String s,int size){
@@ -70,10 +85,13 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
     public void onSurfaceTextureAvailable(SurfaceTexture s,int w,int h){start();}
     public boolean onSurfaceTextureDestroyed(SurfaceTexture s){stop();return true;}
     public void onSurfaceTextureSizeChanged(SurfaceTexture s,int w,int h){}
-    public void onSurfaceTextureUpdated(SurfaceTexture s){frames++;}
-    private long frames,seen;
+    public void onSurfaceTextureUpdated(SurfaceTexture s){
+        if(camera==null)return;
+        if(firstFrame==0)firstFrame=android.os.SystemClock.elapsedRealtime();
+        if(waiting){waiting=false;preview.post(sample);}
+    }
     private void stop(){
-        generation++;hits=0;preview.removeCallbacks(sample);
+        generation++;hits=0;waiting=false;previousClear=false;firstFrame=0;preview.removeCallbacks(sample);
         if(camera!=null){camera.release();camera=null;}
     }
     private void start(){
@@ -99,37 +117,32 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
             boolean portrait=rotation%180!=0;
             preview.setLayoutParams(new FrameLayout.LayoutParams(portrait?size:longEdge,portrait?longEdge:size,Gravity.CENTER));
             camera.setPreviewTexture(preview.getSurfaceTexture());camera.startPreview();
-            status.setText("Scanning on device…");seen=frames;preview.postDelayed(sample,500);
+            status.setText("Scanning on device…");waiting=true;
         }catch(Exception ex){stop();status.setText("Rear camera unavailable. Close other camera apps and retry.");}
     }
     private void sample(){
         if(camera==null)return;
-        if(seen==frames){preview.postDelayed(sample,120);return;}
-        seen=frames;
-        int token=generation,n=Math.min(frame.getWidth(),1152);
+        int token=generation,n=Math.min(frame.getWidth(),960);
         float scale=n/(float)frame.getWidth();
         Bitmap image=preview.getBitmap(Math.round(preview.getWidth()*scale),Math.round(preview.getHeight()*scale));
-        if(image==null){preview.postDelayed(sample,220);return;}
-        int[] pixels=new int[n*n];
-        image.getPixels(pixels,0,n,(image.getWidth()-n)/2,(image.getHeight()-n)/2,n,n);
-        image.recycle();
+        if(image==null){waiting=true;return;}
         worker.execute(()->{
             try{
-                if(model==null)try(InputStream in=getAssets().open("models/camera.onnx")){
-                    ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-                    byte[] buf=new byte[32768];int len;
-                    while((len=in.read(buf))!=-1)bytes.write(buf,0,len);
-                    model=new CameraModel(bytes.toByteArray());
-                }
+                image.getPixels(pixels,0,n,(image.getWidth()-n)/2,(image.getHeight()-n)/2,n,n);
+                image.recycle();
+                if(model==null)throw new IOException("Model unavailable");
                 String fen=model.read(pixels,n,n);
+                boolean clear=model.highConfidence();
                 runOnUiThread(()->{
                     if(token!=generation)return;
                     hits=fen.isEmpty()?0:fen.equals(last)?hits+1:1;last=fen;
-                    if(hits>=3){
-                        stop();setResult(RESULT_OK,new Intent().putExtra("placement",fen));finish();return;
+                    if(hits>=3||(hits==2&&clear&&previousClear)){
+                        long elapsed=android.os.SystemClock.elapsedRealtime()-firstFrame;
+                        stop();setResult(RESULT_OK,new Intent().putExtra("placement",fen).putExtra("elapsed",elapsed));
+                        finish();overridePendingTransition(0,0);return;
                     }
-                    status.setText(hits==0?"Centre the board and avoid glare":"Hold steady · "+hits+" / 3");
-                    preview.postDelayed(sample,220);
+                    status.setText(hits==0?"Centre the board and avoid glare":"Checking position…");
+                    previousClear=clear;waiting=true;
                 });
             }catch(Exception|LinkageError e){
                 runOnUiThread(()->{if(token==generation){stop();status.setText("Camera model could not run on this device.");}});

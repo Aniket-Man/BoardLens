@@ -7,6 +7,9 @@ final class CameraModel implements AutoCloseable {
     static final int SIZE=384;
     private final OrtEnvironment env=OrtEnvironment.getEnvironment();
     private final OrtSession session;
+    private final float[] rgb=new float[3*SIZE*SIZE];
+    private boolean clear;
+    boolean highConfidence(){return clear;}
 
     CameraModel(byte[] model) throws OrtException {
         try (OrtSession.SessionOptions opt=new OrtSession.SessionOptions()) {
@@ -22,7 +25,7 @@ final class CameraModel implements AutoCloseable {
     // Antialiased bilinear filtering in floating point, before normalization.
     String read(int[] pixels,int width,int height) throws OrtException {
         int n=SIZE*SIZE;
-        float[] rgb=new float[3*n];
+
         double sx=width/(double)SIZE, sy=height/(double)SIZE;
         double rx=Math.max(1,sx), ry=Math.max(1,sy);
         for(int y=0;y<SIZE;y++){
@@ -46,10 +49,16 @@ final class CameraModel implements AutoCloseable {
         }
         try(OnnxTensor image=OnnxTensor.createTensor(env, FloatBuffer.wrap(rgb),new long[]{1,3,SIZE,SIZE});
             OrtSession.Result result=session.run(java.util.Collections.singletonMap("image",image))){
-            return decode(((float[][][])result.get(0).getValue())[0]);
+            float[][] scores=((float[][][])result.get(0).getValue())[0];
+            String placement=decode(scores);
+            clear=!placement.isEmpty()&&!decode(scores,.95,.995).isEmpty();
+            return placement;
         }
     }
     static String decode(float[][] scores){
+        return decode(scores,.68,.965);
+    }
+    private static String decode(float[][] scores,double minimum,double average){
         StringBuilder fen=new StringBuilder();
         int[] counts=new int[13];
         double sum=0;
@@ -60,14 +69,14 @@ final class CameraModel implements AutoCloseable {
             double denominator=0;
             for(float v:row) denominator+=Math.exp(v-row[best]);
             double confidence=1/denominator;
-            if(!(confidence>=.68))return "";
+            if(!(confidence>=minimum))return "";
             sum+=confidence;
             counts[best]++;
             if((i<8||i>=56)&&(best==1||best==7))return "";
             if(i>0&&i%8==0)fen.append('/');
             fen.append(".PNBRQKpnbrqk".charAt(best));
         }
-        if(sum<64*.965||counts[6]!=1||counts[12]!=1)return "";
+        if(sum<64*average||counts[6]!=1||counts[12]!=1)return "";
         for(int side:new int[]{1,7}){
             int total=0;
             for(int j=side;j<side+6;j++)total+=counts[j];

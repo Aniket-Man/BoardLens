@@ -20,7 +20,10 @@ export function scanner(host,engine,show){
   }
   show();render();
  }
- window.openScan=load;
+ window.openScan=(placement,ms)=>{
+  load(placement);
+  if(ms>0&&game)host.prepend(el('small','Camera recognition · '+(ms/1000).toFixed(2)+' s from first frame'));
+ };
  function play(u){
   const move=game.moves({verbose:true}).find(m=>uci(m)===u);
   if(!move)return;
