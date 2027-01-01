@@ -70,7 +70,8 @@ final class LiveBoard implements AutoCloseable {
         for(float x:a){if(!Float.isFinite(x))throw new IllegalArgumentException("Invalid model output");sum+=Math.exp(x-a[best]);}
         return 1/sum;
     }
-    Read read(Bitmap frame,Rect bounds)throws Exception{
+    Read read(Bitmap frame,Rect bounds)throws Exception{return read(frame,bounds,null);}
+    Read read(Bitmap frame,Rect bounds,Boolean nearBlack)throws Exception{
         if(bounds==null){
             Rect rough=locate(frame,new Rect(0,0,frame.getWidth(),frame.getHeight()),.10);
             bounds=locate(frame,rough,0);
@@ -79,8 +80,8 @@ final class LiveBoard implements AutoCloseable {
         try(var t=tensor(frame,bounds,256,false);var r=board.run(java.util.Collections.singletonMap("board",t))){
             var squares=((float[][][])r.get(0).getValue())[0];
             var orientation=((float[][])r.get(1).getValue())[0];
-            boolean black=orientation[1]>orientation[0];
-            double confidence=prob(orientation,black?1:0);
+            boolean black=nearBlack!=null?nearBlack:orientation[1]>orientation[0];
+            double confidence=nearBlack!=null?1:prob(orientation,black?1:0);
             int[] classes=new int[64];
             for(int i=0;i<64;i++){
                 float[] row=squares[i];int best=0;

@@ -69,6 +69,9 @@ jobs:
           javac -cp out/ort-desktop.jar -d out/human-test app/java/com/chessvision/mobile/{Policy,RodentClient}.java tests/HumanHarness.java
           javac -cp out/ort-desktop.jar -d out/human-test app/java/com/chessvision/mobile/CameraModel.java tests/CameraHarness.java
           java -cp out/human-test:out/ort-desktop.jar com.chessvision.mobile.CameraHarness app/assets/models/camera.onnx
+          echo "e57f855adbca1deeb6871ba267943b0bd139bf3adeda0b94a98316d65de863b5  app/assets/models/grid.onnx" | sha256sum -c -
+          javac -cp out/ort-desktop.jar -d out/human-test app/java/com/chessvision/mobile/{BoardFinder,SensorFrame,PhotoLocator}.java tests/DistanceHarness.java
+          java -cp out/human-test:out/ort-desktop.jar com.chessvision.mobile.DistanceHarness app/assets/models/grid.onnx
           node tests/human-engine-integration.mjs | tee out/human-integration.txt
       - name: Build separate ARM64 preview with Rodent IV and Chessformer
         run: |
@@ -80,13 +83,13 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
           if [ ! -d "$ANDROID_NDK_HOME" ]; then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.2.12479018'; fi
           which ninja || sudo apt-get install -y ninja-build
-          sed -i 's/package="in.board.review"/package="in.board.review.cameraauto"/;s/android:label="BoardLens"/android:label="BoardLens Auto Scan"/;s/versionName="0.9.3"/versionName="0.18.0-camera-preview"/;s/versionCode="14"/versionCode="23"/' app/AndroidManifest.xml
+          sed -i 's/package="in.board.review"/package="in.board.review.camerarange"/;s/android:label="BoardLens"/android:label="BoardLens Range"/;s/versionName="0.9.3"/versionName="0.19.0-camera-preview"/;s/versionCode="14"/versionCode="24"/' app/AndroidManifest.xml
           RODENT_PREBUILT=1 bash build.sh
           cp out/BoardLens-0.9.3.apk BoardLens-Camera-preview.apk
-          grep -q "name='in.board.review.cameraauto'" out/manifest.txt
+          grep -q "name='in.board.review.camerarange'" out/manifest.txt
           unzip -p BoardLens-Camera-preview.apk assets/models/chessformer-v0-int8.onnx | cmp - app/assets/models/chessformer-v0-int8.onnx
           unzip -p BoardLens-Camera-preview.apk lib/arm64-v8a/librodent.so | cmp - out/lib/arm64-v8a/librodent.so
-          for f in rodent/personalities/basic.ini rodent/personalities/dynamic.txt rodent/personalities/default.txt rodent/personalities/defender.txt licenses/Rodent-IV-GPL-3.0.txt licenses/Chessformer-Apache-2.0.txt models/camera.onnx scan.mjs scan-logic.mjs human-engines.mjs live.mjs encoding.mjs backends.mjs; do unzip -p BoardLens-Camera-preview.apk "assets/$f" | cmp - "app/assets/$f"; done
+          for f in rodent/personalities/basic.ini rodent/personalities/dynamic.txt rodent/personalities/default.txt rodent/personalities/defender.txt licenses/Rodent-IV-GPL-3.0.txt licenses/Chessformer-Apache-2.0.txt models/camera.onnx models/grid.onnx scan.mjs scan-logic.mjs human-engines.mjs live.mjs encoding.mjs backends.mjs; do unzip -p BoardLens-Camera-preview.apk "assets/$f" | cmp - "app/assets/$f"; done
           if unzip -Z1 BoardLens-Camera-preview.apk | grep -qi 'ahc-315m'; then echo 'AHC unexpectedly bundled'; exit 1; fi
           sha256sum BoardLens-Camera-preview.apk > SHA256SUMS
       - name: Upload validated APK and corresponding sources

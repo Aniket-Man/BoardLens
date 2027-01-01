@@ -100,27 +100,41 @@ final class BoardFinder {
             }
     }
 
-    // Compare visible light/dark piece detail to both rotations of the decoded placement.
+    // Compare the expected piece colour at a square and its 180-degree counterpart.
+    // Several projections cover straight-on views and foreshortened distant ranks.
     static boolean blackBelow(String fen,int[] pixels,int w,int h){
         char[] pieces=new char[64];int n=0;
         for(char c:fen.toCharArray()){
             if(c=='/')continue;
             if(Character.isDigit(c))n+=c-'0';else pieces[n++]=c;
         }
-        double evidence=0;
-        for(int i=0;i<64;i++){
-            int x=i%8,y=i/8;
-            double peak=0,low=255,total=0;
-            for(int j=1;j<=7;j++)for(int k=1;k<=7;k++){
-                int v=light(pixels[((8*y+j)*h/64)*w+(8*x+k)*w/64]);
-                peak=Math.max(peak,v);low=Math.min(low,v);total+=v;
+        double total=0;
+        for(double inset:new double[]{0,.04,.08,.12}){
+            for(double tilt:new double[]{0,.12,.24}){
+                double evidence=0;
+                for(int i=0;i<64;i++){
+                    int diff=colour(pieces[i])-colour(pieces[63-i]);
+                    if(diff==0)continue;
+                    double dark=255,bright=0,sum=0,edge=0;
+                    for(int a=-2;a<=2;a++)for(int b=-2;b<=2;b++){
+                        double row=(i/8+.5+.145*a)/8;
+                        double col=(i%8+.5+.145*b)/8;
+                        double v=row/(1+tilt*(1-row));
+                        int x=(int)(w*(.5+(col-.5)*(1-2*inset)*(1-tilt*(1-v))));
+                        int y=(int)(h*(inset+(1-2*inset)*v));
+                        int l=light(pixels[y*w+x]);
+                        dark=Math.min(l,dark);bright=Math.max(l,bright);
+                        sum+=l;
+                        if(Math.abs(a)==2||Math.abs(b)==2)edge+=l;
+                    }
+                    // Near and opposite squares share the same checker colour.
+                    // Uniform board colour cancels in the paired sum.
+                    evidence+=diff*(sum/25+.35*(bright+dark)+.4*(sum/25-edge/16));
+                }
+                total+=evidence;
             }
-            double brightness=peak+low-2*total/49;
-            evidence+=support(pieces[i],brightness,peak-low)-support(pieces[63-i],brightness,peak-low);
         }
-        return evidence<0;
+        return total<0;
     }
-    private static double support(char p,double tone,double range){
-        return p==0?0:range*.55+(Character.isUpperCase(p)?tone:-tone);
-    }
+    private static int colour(char p){return p==0?0:Character.isUpperCase(p)?1:-1;}
 }
