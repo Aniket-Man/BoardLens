@@ -1,3 +1,4 @@
+import {scanner} from './scan.mjs';
 import {reportPanel,playerRow,notation} from './review-report.mjs';
 import {cachedStats,current,annotation,targets,nextTarget,clockData,reportStats,moveAccuracy} from './review.mjs';
 import {hintLayer} from './feedback.mjs';
@@ -26,7 +27,8 @@ export function setupHome(state,back,redraw){
  queueMicrotask(()=>account($('account'),refresh));
  const train=make('div'),insights=make('div');
  train.id='training';main.append(train,insights);
- const pages={Home:home,Games:history,Training:train,Insights:insights,Settings:prefs,Practice:practice,Analysis:review};
+ const pages={Home:home,Games:history,Training:train,Insights:insights,Settings:prefs,Practice:practice,Analysis:review,Scan:$('scanAnalysis')};
+ const stopScan=scanner(pages.Scan,back,()=>go('Scan'));
  const nav=make('nav');document.body.append(nav);
  const tabs=['Home','Games','Training'];
  const labelFor=k=>({Insights:'My coach',Training:'Puzzles',Analysis:'Game review',Practice:'Play offline'}[k]||k);
@@ -295,6 +297,7 @@ export function setupHome(state,back,redraw){
   go(['Analysis','Insights'].includes(page)?'Games':'Home');return true
  };
  function go(name,index){
+  stopScan();
   solver.cancel();solving=false;
   backButton.hidden=tabs.includes(name);
   $('toSettings').hidden=name==='Settings';

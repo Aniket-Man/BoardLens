@@ -25,6 +25,7 @@ final class OfflineRuntime {
     interface Ui {
         default void notifications(){}
         default void complete(int count,boolean retry){}
+        default void scanBoard(){}
         default void importPgn(){}
         default void startCapture(){}
         default void endCapture(){}
@@ -138,6 +139,7 @@ final class OfflineRuntime {
         @JavascriptInterface public void complete(int count,boolean retry){handler.post(()->{if(!destroyed)ui.complete(count,retry);});}
         @JavascriptInterface public boolean isSharing(){return LiveOverlayService.sharing;}
         @JavascriptInterface public void endCapture(){handler.post(()->{if(!destroyed)ui.endCapture();});}
+        @JavascriptInterface public void scanBoard(){if(account)handler.post(()->{if(!destroyed)ui.scanBoard();});}
         @JavascriptInterface public void importPgn(){if(account)handler.post(()->{if(!destroyed)ui.importPgn();});}
         @JavascriptInterface public void startCapture(){handler.post(()->{if(!destroyed)ui.startCapture();});}
         @JavascriptInterface public void overlay(String raw){

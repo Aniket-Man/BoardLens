@@ -1,0 +1,61 @@
+package com.chessvision.mobile;
+
+import ai.onnxruntime.*;
+import java.nio.FloatBuffer;
+
+final class CameraModel implements AutoCloseable {
+    static final int SIZE=384;
+    private final OrtEnvironment env=OrtEnvironment.getEnvironment();
+    private final OrtSession session;
+
+    CameraModel(byte[] model) throws OrtException {
+        try (OrtSession.SessionOptions opt=new OrtSession.SessionOptions()) {
+            opt.setIntraOpNumThreads(3);
+            session=env.createSession(model,opt);
+        }
+    }
+
+    String read(int[] pixels) throws OrtException {
+        int n=SIZE*SIZE;
+        float[] rgb=new float[3*n];
+        for(int i=0;i<n;i++){
+            int p=pixels[i];
+            rgb[i]=(((p>>16)&255)/255f-.485f)/.229f;
+            rgb[n+i]=(((p>>8)&255)/255f-.456f)/.224f;
+            rgb[2*n+i]=((p&255)/255f-.406f)/.225f;
+        }
+        try(OnnxTensor image=OnnxTensor.createTensor(env, FloatBuffer.wrap(rgb),new long[]{1,3,SIZE,SIZE});
+            OrtSession.Result result=session.run(java.util.Collections.singletonMap("image",image))){
+            return decode(((float[][][])result.get(0).getValue())[0]);
+        }
+    }
+    static String decode(float[][] scores){
+        StringBuilder fen=new StringBuilder();
+        int[] counts=new int[13];
+        double sum=0;
+        for(int i=0;i<64;i++){
+            float[] row=scores[i];
+            int best=0;
+            for(int j=1;j<13;j++) if(row[j]>row[best])best=j;
+            double denominator=0;
+            for(float v:row) denominator+=Math.exp(v-row[best]);
+            double confidence=1/denominator;
+            if(!(confidence>=.68))return "";
+            sum+=confidence;
+            counts[best]++;
+            if((i<8||i>=56)&&(best==1||best==7))return "";
+            if(i>0&&i%8==0)fen.append('/');
+            fen.append(".PNBRQKpnbrqk".charAt(best));
+        }
+        if(sum<64*.965||counts[6]!=1||counts[12]!=1)return "";
+        for(int side:new int[]{1,7}){
+            int total=0;
+            for(int j=side;j<side+6;j++)total+=counts[j];
+            if(total>16||counts[side]>8)return "";
+        }
+        String placement=fen.toString();
+        for(int n=8;n>0;n--)placement=placement.replace("........".substring(0,n),String.valueOf(n));
+        return placement;
+    }
+    public void close() throws OrtException {session.close();}
+}

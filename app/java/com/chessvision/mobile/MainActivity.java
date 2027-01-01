@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
         web=new OfflineRuntime(this,view,"training".equals(getIntent().getAction())?"index.html#training":"index.html",new OfflineRuntime.Ui(){
             public void notifications(){if(Build.VERSION.SDK_INT>=33)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},83);else Toast.makeText(MainActivity.this,"Check notification settings for BoardLens",Toast.LENGTH_SHORT).show();}
             @Override public void overlay(String raw){if(getIntent().hasExtra("setup"))web.run("window.practice?.("+org.json.JSONObject.quote(getIntent().getStringExtra("setup"))+")");}
+            @Override public void scanBoard(){if(visible)startActivityForResult(new Intent(MainActivity.this,CameraScan.class),397);}
             @Override public void importPgn(){
                 try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,396);}
                 catch(ActivityNotFoundException ex){Toast.makeText(MainActivity.this,"No file picker available. Paste PGN instead.",Toast.LENGTH_LONG).show();}
@@ -63,6 +64,10 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request==397){
+            if(result==RESULT_OK&&data!=null&&web!=null)web.run("window.openScan?.("+org.json.JSONObject.quote(data.getStringExtra("placement"))+")");
+            return;
+        }
         if(request==396){
             if(result!=RESULT_OK||data==null||data.getData()==null)return;
             Uri uri=data.getData();

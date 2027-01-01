@@ -1,0 +1,100 @@
+name: BoardLens Camera Analysis
+on:
+  workflow_dispatch:
+  push:
+    branches: [camera-analysis]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Test all JavaScript logic
+        run: node --test tests/*.test.mjs
+      - name: Restore verified existing app assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v0.9.3 --pattern BoardLens-0.9.3.apk
+          echo '4b1d41f77d71475614ec2fc9d01b89a4f85e5e44f13d45b4223472d4786ac834  BoardLens-0.9.3.apk' | sha256sum -c -
+          unzip -o BoardLens-0.9.3.apk 'assets/models/*.onnx' 'assets/packs/*.json' -d app >/dev/null
+          sha256sum -c model-checksums.txt
+          test "$(find app/assets/packs -name '*.json' | wc -l)" -eq 201
+      - name: Fetch official Chessformer v0 weights and export tested INT8 model
+        run: |
+          set -euo pipefail
+          mkdir -p out/chessformer-source app/assets/models app/assets/licenses
+          curl -fL --retry 3 https://codeload.github.com/edarsem/chessformer/tar.gz/e24db0a5df8fc67ff996b34074ac59f56c6aaf86 -o out/chessformer-source.tar.gz
+          tar xzf out/chessformer-source.tar.gz -C out/chessformer-source --strip-components=1
+          curl -fL --retry 3 https://huggingface.co/edarsem/chessformer/resolve/ddfbea8f5132b8bf8b402d75ef2107d62d1bf5c8/chessformer_v0.pt -o out/chessformer_v0.pt
+          echo '6b0d7081a1291b5c35505bc5969e32936e6a1025378a3602ad051b86d14c2ca2  out/chessformer_v0.pt' | sha256sum -c -
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.7.1
+          python -m pip install python-chess==1.999 onnx==1.18.0 onnxruntime==1.22.0
+          PYTHONPATH="$PWD/out/chessformer-source" python scripts/export-chessformer.py out/chessformer_v0.pt app/assets/models/chessformer-v0-int8.onnx | tee out/chessformer-validation.txt
+          cp out/chessformer-source/LICENSE app/assets/licenses/Chessformer-Apache-2.0.txt
+      - name: Prepare and verify offline board recognition
+        run: |
+          set -euo pipefail
+          base=https://huggingface.co/joelseytre/chessq-lite/resolve/e0eb22a7f59040f60af1d09f7036c26c4bd0911d
+          curl -fL --retry 3 "$base/cq-nano-384-v6-onnx-int8-r1.onnx" -o out/nano.onnx
+          for notice in LICENSE NOTICE-Nano LICENSE-MobileNetV4; do
+            curl -fL --retry 3 "https://huggingface.co/joelseytre/chessq-lite/resolve/main/$notice" -o "app/assets/licenses/ChessQ-$notice.txt"
+          done
+          python scripts/prepare-camera.py
+      - name: Test actual Java ONNX and Rodent UCI integration
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          if [ ! -d "$ANDROID_NDK_HOME" ]; then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.2.12479018'; fi
+          bash native/build-rodent.sh
+          curl -fL --retry 3 https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.22.0/onnxruntime-1.22.0.jar -o out/ort-desktop.jar
+          mkdir -p out/human-test
+          javac -cp out/ort-desktop.jar -d out/human-test app/java/com/chessvision/mobile/{Policy,RodentClient}.java tests/HumanHarness.java
+          javac -cp out/ort-desktop.jar -d out/human-test app/java/com/chessvision/mobile/CameraModel.java tests/CameraHarness.java
+          java -cp out/human-test:out/ort-desktop.jar com.chessvision.mobile.CameraHarness app/assets/models/camera.onnx
+          node tests/human-engine-integration.mjs | tee out/human-integration.txt
+      - name: Build separate ARM64 preview with Rodent IV and Chessformer
+        run: |
+          set -euo pipefail
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          if [ ! -f "$ANDROID_HOME/build-tools/35.0.0/aapt2" ] || [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.0' 'platforms;android-35'
+          fi
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          if [ ! -d "$ANDROID_NDK_HOME" ]; then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.2.12479018'; fi
+          which ninja || sudo apt-get install -y ninja-build
+          sed -i 's/package="in.board.review"/package="in.board.review.camerapreview"/;s/android:label="BoardLens"/android:label="BoardLens Camera"/;s/versionName="0.9.3"/versionName="0.17.0-camera-preview"/;s/versionCode="14"/versionCode="22"/' app/AndroidManifest.xml
+          RODENT_PREBUILT=1 bash build.sh
+          cp out/BoardLens-0.9.3.apk BoardLens-Camera-preview.apk
+          grep -q "name='in.board.review.camerapreview'" out/manifest.txt
+          unzip -p BoardLens-Camera-preview.apk assets/models/chessformer-v0-int8.onnx | cmp - app/assets/models/chessformer-v0-int8.onnx
+          unzip -p BoardLens-Camera-preview.apk lib/arm64-v8a/librodent.so | cmp - out/lib/arm64-v8a/librodent.so
+          for f in rodent/personalities/basic.ini rodent/personalities/dynamic.txt rodent/personalities/default.txt rodent/personalities/defender.txt licenses/Rodent-IV-GPL-3.0.txt licenses/Chessformer-Apache-2.0.txt models/camera.onnx scan.mjs scan-logic.mjs human-engines.mjs live.mjs encoding.mjs backends.mjs; do unzip -p BoardLens-Camera-preview.apk "assets/$f" | cmp - "app/assets/$f"; done
+          if unzip -Z1 BoardLens-Camera-preview.apk | grep -qi 'ahc-315m'; then echo 'AHC unexpectedly bundled'; exit 1; fi
+          sha256sum BoardLens-Camera-preview.apk > SHA256SUMS
+      - name: Upload validated APK and corresponding sources
+        uses: actions/upload-artifact@v4
+        with:
+          name: BoardLens-Camera-preview
+          path: |
+            BoardLens-Camera-preview.apk
+            SHA256SUMS
+            out/signature.txt
+            out/manifest.txt
+            out/chessformer-validation.txt
+            out/human-integration.txt
+            out/rodent-patched-source.tar.gz
+            out/chessformer-source.tar.gz
+          if-no-files-found: error
