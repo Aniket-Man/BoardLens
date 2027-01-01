@@ -58,7 +58,7 @@ final class CameraModel implements AutoCloseable {
     static String decode(float[][] scores){
         return decode(scores,.68,.965);
     }
-    private static String decode(float[][] scores,double minimum,double average){
+    static String decode(float[][] scores,double minimum,double average){
         StringBuilder fen=new StringBuilder();
         int[] counts=new int[13];
         double sum=0;

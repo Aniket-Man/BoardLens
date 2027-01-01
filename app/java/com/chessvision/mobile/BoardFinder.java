@@ -7,9 +7,45 @@ final class BoardFinder {
     record Box(int x,int y,int w,int h) {}
     record Peak(int x,int y,int sign,int strength) {}
     private int width,height;
+    // Fit a perspective transform from detected inner intersections, in board units.
+    double[] projection(int w,int h){
+        if(fit==null)return null;
+        double[][] system=new double[8][9];
+        int used=0;
+        for(int r=-3;r<=3;r++)for(int f=-3;f<=3;f++){
+            double x=fit[0]+f*fit[2]+r*fit[4],y=fit[1]+f*fit[3]+r*fit[5];
+            Peak point=null;
+            double best=.33*Math.min(fit[2],fit[5]);
+            for(Peak p:anchors){
+                if(p.sign!=(((r+f)&1)==0?1:-1))continue;
+                double d=Math.hypot(p.x-x,p.y-y);
+                if(d<best){best=d;point=p;}
+            }
+            if(point==null)continue;
+            double u=(point.x+.5)/width,v=(point.y+.5)/height;
+            for(double[] a:new double[][]{{f,r,1,0,0,0,-u*f,-u*r,u},{0,0,0,f,r,1,-v*f,-v*r,v}})
+                for(int i=0;i<8;i++)for(int j=0;j<=8;j++)system[i][j]+=a[i]*a[j];
+            used++;
+        }
+        if(used<14)return null;
+        for(int i=0;i<8;i++){
+            int k=i;
+            for(int j=i+1;j<8;j++)if(Math.abs(system[j][i])>Math.abs(system[k][i]))k=j;
+            double[] tmp=system[k];system[k]=system[i];system[i]=tmp;
+            double d=system[i][i];if(Math.abs(d)<1e-8)return null;
+            for(int j=i;j<9;j++)system[i][j]/=d;
+            for(int a=0;a<8;a++)if(a!=i){
+                double factor=system[a][i];for(int j=i;j<9;j++)system[a][j]-=factor*system[i][j];
+            }
+        }
+        double[] matrix=new double[8];
+        for(int i=0;i<8;i++)matrix[i]=system[i][8]*(i<3?w:i<6?h:1);
+        return 4*(Math.abs(matrix[6])+Math.abs(matrix[7]))<.5?matrix:null;
+    }
     private int[] gray,heat;
     private double score;
     private double[] fit;
+    private List<Peak> anchors=Collections.emptyList();
     private static int light(int p){return (3*((p>>16)&255)+6*((p>>8)&255)+(p&255))/10;}
 
     Box find(int[] rgb,int w,int h){
@@ -28,6 +64,7 @@ final class BoardFinder {
         }
         points.sort((a,b)->Integer.compare(b.strength,a.strength));
         List<Peak> peaks=new ArrayList<>();
+        anchors=peaks;
         for(Peak p:points){
             if(heat[p.y*width+p.x]!=0)continue;
             peaks.add(p);

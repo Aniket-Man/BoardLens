@@ -16,8 +16,11 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
     private Camera camera;
     private CameraModel model;
     private final BoardFinder finder=new BoardFinder();
-    private LiveBoard screen;
-    private int[] pixels=new int[0],crop=new int[0];
+    private ChessCam chessCam;
+    private ScanReader reader;
+    private Fenshot screen;
+    private int[] pixels=new int[0];
+    private boolean digital;
     private View guide;
     private RectF outline;
     private boolean lastBlack;
@@ -25,23 +28,23 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
     private long firstFrame;
     private PhotoLocator locator;
     private int sensorWidth,sensorHeight,rotation;
-    private int[] signature;
-    private BoardFinder.Box tracked;
-    private int step,trackAge;
-    private double trackedPad;
-    private final int[] sidePixels=new int[192*192];
     private boolean zoomed;
     private RadioGroup side;
     private Button resetZoom;
     private static final int AUTO=101,WHITE=102,BLACK=103;
     private byte[] asset(String name)throws IOException{
-        try(InputStream in=getAssets().open("models/"+name+".onnx")){
+        try(InputStream in=getAssets().open("models/"+name+(name.equals("chesscam")?".tflite":".onnx"))){
             byte[] bytes=new byte[in.available()];
             new DataInputStream(in).readFully(bytes);
             return bytes;
         }
     }
     private void prepareModel(){
+        try{
+            chessCam=new ChessCam(asset("chesscam"));
+            reader=new ScanReader(chessCam);
+        }catch(Exception|LinkageError e){android.util.Log.e("BoardLens","ChessCam initialization failed",e);}
+        try{screen=new Fenshot(asset("fenshot"));}catch(Exception|LinkageError e){android.util.Log.e("BoardLens","Fenshot initialization failed",e);}
         try{locator=new PhotoLocator(asset("grid"));}catch(Exception|LinkageError ignored){}
         try{model=new CameraModel(asset("camera"));}catch(Exception|LinkageError ignored){}
     }
@@ -114,7 +117,11 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
     protected void onResume(){super.onResume();active=true;start();}
     protected void onPause(){active=false;stop();super.onPause();}
     protected void onDestroy(){
-        worker.execute(()->{try{if(locator!=null)locator.close();if(model!=null)model.close();if(screen!=null)screen.close();}catch(Exception ignored){}});
+        worker.execute(()->{
+            for(AutoCloseable resource:new AutoCloseable[]{chessCam,screen,locator,model}){
+                try{if(resource!=null)resource.close();}catch(Exception ignored){}
+            }
+        });
         worker.shutdown();super.onDestroy();
     }
     public void onSurfaceTextureAvailable(SurfaceTexture s,int w,int h){start();}
@@ -157,84 +164,81 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
             camera.setPreviewTexture(preview.getSurfaceTexture());camera.startPreview();
             status.setText("Show the whole board · scanning on device");
             resetZoom.setVisibility(View.GONE);
-            worker.execute(()->{step=0;tracked=null;signature=null;});
+            worker.execute(this::resetTracking);
             next();
         }catch(Exception ex){stop();status.setText("Rear camera unavailable. Close other camera apps and retry.");}
     }
     private record Reading(String fen, boolean black, boolean clear, RectF box, String hint){}
+    private void resetTracking(){
+        if(reader!=null)reader.reset();
+        digital=false;
+    }
+    private static Reading display(SensorFrame frame,ScanReader.Result r){
+        var b=r.box();
+        RectF border=new RectF(b.x()/(float)frame.width,b.y()/(float)frame.height,
+            (b.x()+b.w())/(float)frame.width,(b.y()+b.h())/(float)frame.height);
+        return new Reading(r.fen(),r.black(),r.strong(),border,r.source());
+    }
+    private ScanReader.Result screenRead(SensorFrame frame,Boolean choice)throws Exception{
+        if(screen==null)return null;
+        int w=Math.min(720,frame.width),h=w*frame.height/frame.width;
+        if(pixels.length<w*h)pixels=new int[w*h];
+        frame.crop(new BoardFinder.Box(0,0,frame.width,frame.height),pixels,w,h);
+        var grid=finder.find(pixels,w,h);
+        if(grid==null)return null;
+        var area=new BoardFinder.Box(grid.x()*frame.width/w,grid.y()*frame.height/h,
+            grid.w()*frame.width/w,grid.h()*frame.height/h);
+        var warp=finder.projection(frame.width,frame.height);
+        var result=screen.read(frame,area,warp,choice);
+        if(result==null&&warp!=null)result=screen.read(frame,area,null,choice);
+        return result;
+    }
     private Reading recognize(SensorFrame frame,int choice)throws Exception{
-        int w=frame.width,h=frame.height;
-        BoardFinder.Box b=null;
-        if(tracked!=null&&trackAge<3&&SensorFrame.steady(signature,frame.signature(tracked))){
-            b=tracked;trackAge++;
-        }else{
-            trackAge=0;tracked=null;
-            if(locator!=null)b=locator.locate(frame,step%2==0?224:144);
-            if(b==null&&locator!=null)b=locator.locate(frame,step%2==0?144:288);
+        Boolean sideOverride=choice==AUTO?null:choice==BLACK;
+        if(reader==null&&screen==null)throw new IOException("Scanner models unavailable");
+        // Reuse the successful path on consecutive frames. Reacquire after a miss.
+        boolean triedScreen=digital;
+        ScanReader.Result result=null;
+        if(digital){
+            result=screenRead(frame,sideOverride);
+            if(result!=null)return display(frame,result);
+            digital=false;
         }
-        boolean classical=false;
-        if(b==null){
-            int sw=480,sh=sw*h/w;
-            if(pixels.length<sw*sh)pixels=new int[sw*sh];
-            frame.crop(new BoardFinder.Box(0,0,w,h),pixels,sw,sh);
-            BoardFinder.Box grid=finder.find(pixels,sw,sh);
-            if(grid!=null){
-                b=new BoardFinder.Box(grid.x()*w/sw,grid.y()*h/sh,grid.w()*w/sw,grid.h()*h/sh);
-                classical=true;
+        if(reader!=null){
+            result=reader.read(frame,sideOverride,model);
+            if(result!=null&&!result.fen().isEmpty())return display(frame,result);
+        }
+        if(!triedScreen){
+            var tiles=screenRead(frame,sideOverride);
+            if(tiles!=null){digital=true;return display(frame,tiles);}
+        }
+        // A distant board can be too small for reliable full-frame square queries.
+        if(result==null&&locator!=null){
+            var b=locator.locate(frame,224);
+            if(b!=null){
+                if(screen!=null&&Math.abs(b.w()-b.h())<.18*b.w()){
+                    var tiles=screen.read(frame,b,null,sideOverride);
+                    if(tiles!=null){digital=true;return display(frame,tiles);}
+                }
+                int dx=b.w()/10,dy=b.h()/6;
+                int x=Math.max(0,b.x()-dx),y=Math.max(0,b.y()-dy);
+                var crop=new BoardFinder.Box(x,y,Math.min(frame.width,b.x()+b.w()+dx)-x,
+                        Math.min(frame.height,b.y()+b.h()+dy)-y);
+                if(reader!=null&&b.w()>=160&&b.h()>=110)
+                    result=reader.readCandidate(frame,crop,sideOverride,model);
+                if(result==null)result=new ScanReader.Result("",false,false,b,"Board found · move closer for detail");
             }
         }
-        step++;
-        RectF border=b==null?null:new RectF(b.x()/(float)w,b.y()/(float)h,
-            (b.x()+b.w())/(float)w,(b.y()+b.h())/(float)h);
-        if(b==null&&step%3!=0)return new Reading("",false,false,null,"Searching for the board…");
-        if(b!=null&&(b.w()<190||b.h()<120))return new Reading("",false,false,border,"Board found · move closer for detail");
-        if(b==null||Math.abs(b.h()-b.w())<.16*b.w()){
-            // Digital boards have flat sprites. Use the screen model on the native crop.
-            BoardFinder.Box region=b==null?new BoardFinder.Box(0,0,w,h):b;
-            int sw=Math.min(region.w(),b==null?640:512),sh=sw*region.h()/region.w();
-            if(pixels.length<sw*sh)pixels=new int[sw*sh];
-            frame.crop(region,pixels,sw,sh);
-            Bitmap image=Bitmap.createBitmap(pixels,sw,sh,Bitmap.Config.ARGB_8888);
-            try{
-                if(screen==null)screen=new LiveBoard(getApplicationContext());
-                LiveBoard.Read result=screen.read(image,b==null?null:new Rect(0,0,sw,sh),choice==AUTO?null:choice==BLACK);
-                String fen=result.placement();
-                if(result.confidence()>.82&&fen.chars().filter(c->c=='K').count()==1&&fen.chars().filter(c->c=='k').count()==1){
-                    remember(frame,b);
-                    return new Reading(fen,result.black(),result.confidence()>.96,border,"Checking screen…");
-                }
-            }catch(Exception unavailable){/* The flat-board model may reject a physical set. */}
-            finally{image.recycle();}
-        }
-        if(b==null)return new Reading("",false,false,null,"Searching for the board…");
-        if(model==null)throw new IOException("Piece model unavailable");
-        double pad=classical?Math.min(.18,Math.max(.035,(1-b.h()/(double)b.w())*.5)):(tracked!=null?trackedPad:(step%2==0?.08:.105));
-        int x=Math.max(0,b.x()-(int)(pad*b.w()));
-        int y=Math.max(0,b.y()-(int)(Math.max(.08,1.25*pad)*b.h()));
-        int cw=Math.min(w,b.x()+b.w()+(int)(pad*b.w()))-x;
-        int ch=Math.min(h,b.y()+b.h()+(int)(pad*2.1*b.h()))-y;
-        int tw=Math.min(960,cw),th=ch*tw/cw;
-        if(crop.length<tw*th)crop=new int[tw*th];
-        frame.crop(new BoardFinder.Box(x,y,cw,ch),crop,tw,th);
-        String fen=model.read(crop,tw,th);
-        if(fen.isEmpty())tracked=null;
-        else {
-            if(!classical){trackedPad=pad;remember(frame,b);}
-            // Exclude background and piece headroom from orientation evidence.
-            if(choice==AUTO)frame.crop(b,sidePixels,192,192);
-        }
-        return new Reading(fen,!fen.isEmpty()&&choice==AUTO&&BoardFinder.blackBelow(fen,sidePixels,192,192),
-            model.highConfidence(),border,"Board found · hold steady");
-    }
-    private void remember(SensorFrame frame,BoardFinder.Box b){
-        if(b!=null&&tracked==null){tracked=b;signature=frame.signature(b);}
+        if(result!=null)return display(frame,result);
+        String hint=reader==null?"Physical scanner unavailable · screen mode only":"Searching for a board…";
+        return new Reading("",false,false,null,hint);
     }
     private boolean setZoom(int index){
         if(camera==null)return false;
         try{
             Camera.Parameters p=camera.getParameters();
             p.setZoom(index);camera.setParameters(p);hits=0;
-            worker.execute(()->tracked=null);
+            worker.execute(this::resetTracking);
             return true;
         }catch(RuntimeException ignored){return false;}
     }
@@ -270,7 +274,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
                         if(token!=generation)return;
                         if(choice!=side.getCheckedRadioButtonId()){next();return;}
                         outline=result.box;guide.invalidate();
-                        if(hits==0&&enlarge(outline)){
+                        if(hits==0&&result.fen.isEmpty()&&enlarge(outline)){
                             preview.postDelayed(()->{if(token==generation)next();},110);return;
                         }
                         int selected=side.getCheckedRadioButtonId();
@@ -283,7 +287,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
                             stop();setResult(RESULT_OK,new Intent().putExtra("placement",fen).putExtra("black",black).putExtra("elapsed",elapsed));
                             finish();overridePendingTransition(0,0);return;
                         }
-                        status.setText(hits==0?result.hint:"Checking position…");
+                        status.setText(hits==0?result.hint:"Checking position · "+result.hint);
                         next();
                     });
                 }catch(Exception|LinkageError e){
