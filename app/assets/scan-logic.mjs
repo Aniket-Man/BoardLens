@@ -63,3 +63,8 @@ export function draftBoard(placement){
   placement(){return cells.join('').match(/.{8}/g).join('/').replace(/\.+/g,d=>String(d.length))}
  };
 }
+
+export const scanEngines=['stockfish','maia'];
+export function forSide(roots,black){
+ return roots.find(g=>g.turn()===(black?'b':'w'))||roots[0];
+}

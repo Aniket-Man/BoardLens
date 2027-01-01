@@ -15,7 +15,12 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private Camera camera;
     private CameraModel model;
-    private final int[] pixels=new int[960*960];
+    private final BoardFinder finder=new BoardFinder();
+    private LiveBoard screen;
+    private int[] pixels=new int[0],crop=new int[0];
+    private View guide;
+    private RectF outline;
+    private boolean lastBlack;
     private boolean previousClear;
     private long firstFrame;
     private boolean waiting;
@@ -45,18 +50,21 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
         body.setGravity(Gravity.CENTER);
         body.setBackgroundColor(Color.rgb(16,22,16));
         body.setFitsSystemWindows(true);
-        TextView title=label("Fit all 64 squares and piece tops inside the frame. Hold steady.",19);
+        TextView title=label("Show the whole board anywhere in view.",19);
         body.addView(title);
         frame=new FrameLayout(this);
-        int side=(int)Math.min(getResources().getDisplayMetrics().widthPixels*.95,getResources().getDisplayMetrics().heightPixels*.57);
-        body.addView(frame,new LinearLayout.LayoutParams(side,side));
+        
+        body.addView(frame,new LinearLayout.LayoutParams(-1,0,1));
         preview=new TextureView(this);
         frame.addView(preview);
         preview.setSurfaceTextureListener(this);
-        View guide=new View(this){
+        guide=new View(this){
             protected void onDraw(Canvas c){
                 Paint p=new Paint();p.setColor(0xffa6de72);p.setStrokeWidth(6);p.setStyle(Paint.Style.STROKE);
-                c.drawRect(1,1,getWidth()-1,getHeight()-1,p);
+                if(outline==null)return;
+                float left=(getWidth()-preview.getWidth())/2f,top=(getHeight()-preview.getHeight())/2f;
+                c.drawRoundRect(left+outline.left*preview.getWidth(),top+outline.top*preview.getHeight(),
+                    left+outline.right*preview.getWidth(),top+outline.bottom*preview.getHeight(),12,12,p);
             }
         };
         frame.addView(guide);
@@ -79,7 +87,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
     protected void onResume(){super.onResume();active=true;start();}
     protected void onPause(){active=false;stop();super.onPause();}
     protected void onDestroy(){
-        worker.execute(()->{try{if(model!=null)model.close();}catch(Exception ignored){}});
+        worker.execute(()->{try{if(model!=null)model.close();if(screen!=null)screen.close();}catch(Exception ignored){}});
         worker.shutdown();super.onDestroy();
     }
     public void onSurfaceTextureAvailable(SurfaceTexture s,int w,int h){start();}
@@ -113,40 +121,77 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
             camera.setParameters(params);
             int rotation=(info.orientation-getWindowManager().getDefaultDisplay().getRotation()*90+360)%360;
             camera.setDisplayOrientation(rotation);
-            int size=frame.getWidth(),longEdge=Math.round(size*best.width/(float)best.height);
             boolean portrait=rotation%180!=0;
-            preview.setLayoutParams(new FrameLayout.LayoutParams(portrait?size:longEdge,portrait?longEdge:size,Gravity.CENTER));
+            int pw=portrait?best.height:best.width,ph=portrait?best.width:best.height;
+            float fit=Math.min(frame.getWidth()/(float)pw,frame.getHeight()/(float)ph);
+            preview.setLayoutParams(new FrameLayout.LayoutParams(Math.round(pw*fit),Math.round(ph*fit),Gravity.CENTER));
             camera.setPreviewTexture(preview.getSurfaceTexture());camera.startPreview();
             status.setText("Scanning on device…");waiting=true;
         }catch(Exception ex){stop();status.setText("Rear camera unavailable. Close other camera apps and retry.");}
     }
+    private record Reading(String fen, boolean black, boolean clear, RectF box, String hint){}
+    private Reading recognize(Bitmap image)throws Exception{
+        int w=image.getWidth(),h=image.getHeight();
+        if(pixels.length<w*h)pixels=new int[w*h];
+        image.getPixels(pixels,0,w,0,0,w,h);
+        BoardFinder.Box b=finder.find(pixels,w,h);
+        RectF border=b==null?null:new RectF(b.x()/(float)w,b.y()/(float)h,
+            (b.x()+b.w())/(float)w,(b.y()+b.h())/(float)h);
+        // Flat boards on a laptop use the existing screen model, including its orientation output.
+        if(b==null||Math.abs(b.h()-b.w())<.18*b.w()){
+            try{
+                if(screen==null)screen=new LiveBoard(getApplicationContext());
+                Rect area=b==null?null:new Rect(b.x(),b.y(),b.x()+b.w(),b.y()+b.h());
+                LiveBoard.Read result=screen.read(image,area);
+                String fen=result.placement();
+                Rect r=result.bounds();
+                if(result.confidence()>.82&&fen.chars().filter(c->c=='K').count()==1&&fen.chars().filter(c->c=='k').count()==1){
+                    return new Reading(fen,result.black(),result.confidence()>.96,
+                        new RectF(r.left/(float)w,r.top/(float)h,r.right/(float)w,r.bottom/(float)h),"Checking screen…");
+                }
+            }catch(Exception unavailable){/* A physical board may not match the display model. */}
+        }
+        if(b==null)return new Reading("",false,false,null,"Searching for a board…");
+        if(b.w()<270||b.h()<175)return new Reading("",false,false,border,"Board found · move a little closer");
+        // Allow for perspective and pieces projecting above the back rank.
+        double pad=Math.min(.18,Math.max(.035,(1-b.h()/(double)b.w())*.5));
+        int x=Math.max(0,b.x()-(int)(pad*b.w()));
+        int y=Math.max(0,b.y()-(int)(Math.max(.08,1.25*pad)*b.h()));
+        int cw=Math.min(w,b.x()+b.w()+(int)(pad*b.w()))-x;
+        int ch=Math.min(h,b.y()+b.h()+(int)(pad*2.1*b.h()))-y;
+        if(crop.length<cw*ch)crop=new int[cw*ch];
+        image.getPixels(crop,0,cw,x,y,cw,ch);
+        if(model==null)throw new IOException("Model unavailable");
+        String fen=model.read(crop,cw,ch);
+        return new Reading(fen,!fen.isEmpty()&&BoardFinder.blackBelow(fen,crop,cw,ch),
+            model.highConfidence(),border,"Board found · hold steady or move closer");
+    }
     private void sample(){
         if(camera==null)return;
-        int token=generation,n=Math.min(frame.getWidth(),960);
-        float scale=n/(float)frame.getWidth();
+        int token=generation;
+        float scale=Math.min(960f/preview.getWidth(),1280f/preview.getHeight());
         Bitmap image=preview.getBitmap(Math.round(preview.getWidth()*scale),Math.round(preview.getHeight()*scale));
         if(image==null){waiting=true;return;}
         worker.execute(()->{
             try{
-                image.getPixels(pixels,0,n,(image.getWidth()-n)/2,(image.getHeight()-n)/2,n,n);
-                image.recycle();
-                if(model==null)throw new IOException("Model unavailable");
-                String fen=model.read(pixels,n,n);
-                boolean clear=model.highConfidence();
+                Reading result=recognize(image);
                 runOnUiThread(()->{
                     if(token!=generation)return;
-                    hits=fen.isEmpty()?0:fen.equals(last)?hits+1:1;last=fen;
-                    if(hits>=3||(hits==2&&clear&&previousClear)){
+                    outline=result.box;guide.invalidate();
+                    String fen=result.fen;
+                    hits=fen.isEmpty()?0:fen.equals(last)&&result.black==lastBlack?hits+1:1;
+                    last=fen;lastBlack=result.black;
+                    if(hits>=3||(hits==2&&result.clear&&previousClear)){
                         long elapsed=android.os.SystemClock.elapsedRealtime()-firstFrame;
-                        stop();setResult(RESULT_OK,new Intent().putExtra("placement",fen).putExtra("elapsed",elapsed));
+                        stop();setResult(RESULT_OK,new Intent().putExtra("placement",fen).putExtra("black",result.black).putExtra("elapsed",elapsed));
                         finish();overridePendingTransition(0,0);return;
                     }
-                    status.setText(hits==0?"Centre the board and avoid glare":"Checking position…");
-                    previousClear=clear;waiting=true;
+                    status.setText(hits==0?result.hint:"Checking position…");
+                    previousClear=result.clear;waiting=true;
                 });
             }catch(Exception|LinkageError e){
                 runOnUiThread(()->{if(token==generation){stop();status.setText("Camera model could not run on this device.");}});
-            }
+            }finally{image.recycle();}
         });
     }
 }

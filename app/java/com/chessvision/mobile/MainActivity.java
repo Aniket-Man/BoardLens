@@ -65,7 +65,7 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         if(request==397){
-            if(result==RESULT_OK&&data!=null&&web!=null)web.run("window.openScan?.("+org.json.JSONObject.quote(data.getStringExtra("placement"))+","+data.getLongExtra("elapsed",0)+")");
+            if(result==RESULT_OK&&data!=null&&web!=null)web.run("window.openScan?.("+org.json.JSONObject.quote(data.getStringExtra("placement"))+","+data.getLongExtra("elapsed",0)+","+data.getBooleanExtra("black",false)+")");
             return;
         }
         if(request==396){
