@@ -1,6 +1,6 @@
 import {squares} from './board.mjs';
 import {ENGINE_NAMES,HINT_ENGINES} from './human-engines.mjs';
-import {position,candidates,line,snapshot,uci} from './scan-logic.mjs';
+import {position,candidates,line,snapshot,uci,draftBoard} from './scan-logic.mjs';
 
 export function scanner(host,engine,show){
  let revision=0,game,flip=false,selected='',original,known,roots;
@@ -26,11 +26,33 @@ export function scanner(host,engine,show){
   if(!move)return;
   game.move(move);selected='';render();
  }
+ function correct(){
+  revision++;host.replaceChildren();
+  const draft=draftBoard(game?.fen().split(' ')[0]||original);
+  const wrap=el('div'),board=el('div'),picker=el('select'),error=el('p');
+  wrap.className='board-wrap';board.className='board';wrap.append(board);
+  picker.add(new Option('Clear square','.'));
+  for(const c of 'PNBRQKpnbrqk'){
+   const name=({p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'})[c.toLowerCase()];
+   picker.add(new Option((c===c.toUpperCase()?'White ':'Black ')+name,c));
+  }
+  const draw=()=>board.replaceChildren(squares(draft,{flip,clickable:true}));
+  board.onclick=e=>{
+   const sq=e.target.closest('[data-square]')?.dataset.square;
+   if(sq){draft.set(sq,picker.value);error.textContent='';draw()}
+  };
+  const apply=button('Analyse',()=>{
+   const placement=draft.placement();
+   if(!candidates(placement).length){error.textContent='Check both kings, pawns and piece counts.';return}
+   load(placement);
+  });
+  host.append(el('p','Select a piece, then tap a square. Set any special move rights after saving.'),picker,wrap,error,apply,button('Cancel',render));draw();
+ }
  function render(){
   const ticket=++revision,active=()=>revision===ticket&&!host.hidden;
   host.replaceChildren();
   if(!game){
-   host.append(el('p','The kings or pieces are in an impossible position. Adjust the angle and try again.'),button('Scan again',launch));return;
+   host.append(el('p','The kings or pieces are in an impossible position. Adjust the angle and try again.'),button('Fix pieces',correct),button('Scan again',launch));return;
   }
   const atRoot=!game.history().length;
   const caption=el('p',!known&&atRoot?'Turn unknown. Choose a side or compare both below.':(game.turn()==='w'?'White':'Black')+' to move');
@@ -67,7 +89,7 @@ export function scanner(host,engine,show){
    selected=selected!==sq&&game.get(sq)?.color===game.turn()?sq:'';draw();
   };
   const promote=el('div');
-  tools.append(undo,button('Flip',()=>{flip=!flip;draw()}),button('Reset',()=>load(original)),button('Rescan',launch));
+  tools.append(undo,button('Fix pieces',correct),button('Flip',()=>{flip=!flip;draw()}),button('Reset',()=>load(original)),button('Rescan',launch));
   host.append(caption,wrap,promote,tools);draw();
   const edit=el('details'),fen=el('textarea'),error=el('p');
   fen.value=game.fen();fen.style='width:100%;min-height:72px';
@@ -105,6 +127,7 @@ export function scanner(host,engine,show){
      }
      votes.set(id,root);
      const top=votes.get('stockfish');
+     if(!top&&best.textContent==='Stockfish unavailable')return;
      best.textContent=top?'Stockfish best · '+g.moves({verbose:true}).find(m=>uci(m)===top)?.san+' · '+[...votes.values()].filter(m=>m===top).length+'/'+votes.size+' agree':'Waiting for Stockfish…';
      if(id==='stockfish')evaluate(cp);
      else engine.stockfish(s,[root]).then(r=>evaluate(r.score)).catch(()=>{});

@@ -50,3 +50,16 @@ export async function line(engine,id,game,active,update){
   if(fish)break;
  }
 }
+
+export function draftBoard(placement){
+ const cells=placement.replaceAll('/','').replace(/[1-8]/g,n=>'.'.repeat(+n)).split('');
+ const index=sq=>(8-Number(sq[1]))*8+sq.charCodeAt(0)-97;
+ return {
+  get(sq){
+   const c=cells[index(sq)];
+   return c==='.'?null:{color:c===c.toUpperCase()?'w':'b',type:c.toLowerCase()};
+  },
+  set(sq,c){cells[index(sq)]=c},
+  placement(){return cells.join('').match(/.{8}/g).join('/').replace(/\.+/g,d=>String(d.length))}
+ };
+}

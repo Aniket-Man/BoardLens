@@ -106,7 +106,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
         if(camera==null)return;
         if(seen==frames){preview.postDelayed(sample,120);return;}
         seen=frames;
-        int token=generation,n=CameraModel.SIZE;
+        int token=generation,n=Math.min(frame.getWidth(),1152);
         float scale=n/(float)frame.getWidth();
         Bitmap image=preview.getBitmap(Math.round(preview.getWidth()*scale),Math.round(preview.getHeight()*scale));
         if(image==null){preview.postDelayed(sample,220);return;}
@@ -121,7 +121,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
                     while((len=in.read(buf))!=-1)bytes.write(buf,0,len);
                     model=new CameraModel(bytes.toByteArray());
                 }
-                String fen=model.read(pixels);
+                String fen=model.read(pixels,n,n);
                 runOnUiThread(()->{
                     if(token!=generation)return;
                     hits=fen.isEmpty()?0:fen.equals(last)?hits+1:1;last=fen;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {candidates,position,line,start} from '../app/assets/scan-logic.mjs';
+import {candidates,position,line,start,draftBoard} from '../app/assets/scan-logic.mjs';
 import {HINT_ENGINES} from '../app/assets/human-engines.mjs';
 import {encode} from '../app/assets/encoding.mjs';
 
@@ -24,4 +24,12 @@ test('all five lines for both turns leave the original board unchanged',async()=
   }
   await line(engine,'maia',g,()=>false,()=>assert.fail());
  }
+});
+test('edit a misread rook without changing other squares',()=>{
+ const board=draftBoard('5rk1/pp3r1p/2pQ2p1/4pq1n/2P4P/8/PP2NP1P/3RK3');
+ board.set('h2','R');
+ assert.equal(board.placement(),'5rk1/pp3r1p/2pQ2p1/4pq1n/2P4P/8/PP2NP1R/3RK3');
+ assert.equal(board.get('h2').type,'r');
+ board.set('h2','.');
+ assert.equal(board.get('h2'),null);
 });

@@ -16,13 +16,33 @@ final class CameraModel implements AutoCloseable {
     }
 
     String read(int[] pixels) throws OrtException {
+        return read(pixels,SIZE,SIZE);
+    }
+
+    // Antialiased bilinear filtering in floating point, before normalization.
+    String read(int[] pixels,int width,int height) throws OrtException {
         int n=SIZE*SIZE;
         float[] rgb=new float[3*n];
-        for(int i=0;i<n;i++){
-            int p=pixels[i];
-            rgb[i]=(((p>>16)&255)/255f-.485f)/.229f;
-            rgb[n+i]=(((p>>8)&255)/255f-.456f)/.224f;
-            rgb[2*n+i]=((p&255)/255f-.406f)/.225f;
+        double sx=width/(double)SIZE, sy=height/(double)SIZE;
+        double rx=Math.max(1,sx), ry=Math.max(1,sy);
+        for(int y=0;y<SIZE;y++){
+            double cy=(y+.5)*sy-.5;
+            for(int x=0;x<SIZE;x++){
+                double cx=(x+.5)*sx-.5;
+                float r=0,g=0,b=0,total=0;
+                for(int j=Math.max(0,(int)Math.ceil(cy-ry));j<=Math.min(height-1,cy+ry);j++){
+                    double wy=1-Math.abs(j-cy)/ry;
+                    for(int k=Math.max(0,(int)Math.ceil(cx-rx));k<=Math.min(width-1,cx+rx);k++){
+                        float w=(float)(wy*(1-Math.abs(k-cx)/rx));
+                        int p=pixels[j*width+k];
+                        r+=w*((p>>16)&255);g+=w*((p>>8)&255);b+=w*(p&255);total+=w;
+                    }
+                }
+                int i=y*SIZE+x;
+                rgb[i]=(r/(255*total)-.485f)/.229f;
+                rgb[n+i]=(g/(255*total)-.456f)/.224f;
+                rgb[2*n+i]=(b/(255*total)-.406f)/.225f;
+            }
         }
         try(OnnxTensor image=OnnxTensor.createTensor(env, FloatBuffer.wrap(rgb),new long[]{1,3,SIZE,SIZE});
             OrtSession.Result result=session.run(java.util.Collections.singletonMap("image",image))){
