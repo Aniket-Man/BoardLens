@@ -27,14 +27,17 @@ public class CameraReplay{
     if(d>0)g.drawImage(src.getScaledInstance(d,d,Image.SCALE_AREA_AVERAGING),(w-d)/4,(h-d)/3,null);g.dispose();
     SensorFrame frame=new SensorFrame(pic.getRGB(0,0,w,h,null,0,w),w,h);
     r.reset();long now=System.nanoTime();
-    var a=r.read(frame,null,model);var b=r.read(frame,null,model);
+    r.rewindSearch();
+    var a=r.read(frame,null,model);
+    for(int n=0;n<9&&(a==null||a.fen().isEmpty());n++)a=r.searchWindow(frame,null);
+    var b=r.read(frame,null,model);
     if(a!=null&&!a.fen().isEmpty()){
      if(!a.fen().equals(expected)||!a.black()||!a.equals(b)||percent==0)throw new AssertionError("Incorrect scan "+a);
      exact++;
     }
     System.out.println(w+" "+percent+" "+(a!=null&&a.fen().equals(expected)&&a.black()&&a.equals(b)?"exact":a)+" "+(System.nanoTime()-now)/1000000);
    }
-   if(exact<6)throw new AssertionError("Too few successful photo replays: "+exact);
+   if(exact<8)throw new AssertionError("Too few successful photo replays: "+exact);
   }finally{p.destroy();}
  }
 }

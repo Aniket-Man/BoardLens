@@ -16,6 +16,7 @@ final class ScanReader {
     private Box saved;
     private int[] signature;
     private int age;
+    private int tile;
     private final Fusion fusion=new Fusion();
     boolean tracking(){return saved!=null&&age<5;}
     
@@ -107,6 +108,24 @@ final class ScanReader {
             if(crop==null)return null;
         }
         return readCandidate(f,crop,override,verifier);
+    }
+    // Search one overlapping window per miss. The next frame visits a different
+    // region so that a distant board can be found without a long blocking scan.
+    void rewindSearch(){tile=0;}
+    Result searchWindow(SensorFrame frame,Boolean override){
+        int w=(frame.width+1)/2,h=(frame.height+1)/2;
+        int[] order={4,0,8,2,6,3,5,1,7};
+        int cell=order[tile];
+        tile=(tile+1)%order.length;
+        int x=(frame.width-w)*(cell%3)/2,y=(frame.height-h)*(cell/3)/2;
+        resize(frame,new Box(x,y,w,h),input);
+        Box local=region(net.predict(input),w,h);
+        if(local==null)return null;
+        // Recompute the crop in full sensor coordinates. Reject grids cut by
+        // an internal window boundary, leaving the adjacent window to retry.
+        if(local.x()==0&&x>0||local.y()==0&&y>0||
+           local.x()+local.w()==w&&x+w<frame.width||local.y()+local.h()==h&&y+h<frame.height)return null;
+        return readCandidate(frame,new Box(x+local.x(),y+local.y(),local.w(),local.h()),override,null);
     }
     Result readCandidate(SensorFrame f,Box crop,Boolean override,CameraModel verifier){
         // Always recrop the original sensor buffer, never the 320-pixel detector input.

@@ -178,7 +178,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
     }
     private record Reading(String fen, boolean black, boolean clear, RectF box, String hint){}
     private void resetTracking(){
-        if(reader!=null)reader.reset();
+        if(reader!=null){reader.reset();reader.rewindSearch();}
         if(screen!=null)screen.reset();
         attempt=0;
         digital=false;
@@ -244,6 +244,10 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
             }
         }
         if(result==null&&physical)result=reader.read(frame,sideOverride,null);
+        if(physical&&(result==null||result.fen().isEmpty()&&!reader.tracking())){
+            var window=reader.searchWindow(frame,sideOverride);
+            if(window!=null)result=window;
+        }
         if(result!=null)return display(frame,result);
         if(b!=null)return display(frame,new ScanReader.Result("",false,false,b,
                 selected==AUTO?"Board found · check focus or choose nearest color":"Board found · reduce glare"));
