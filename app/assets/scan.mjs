@@ -15,9 +15,14 @@ export function scanner(host,engine,show){
   game=forSide(roots,black);selected='';flip=black;
   show();render();
  }
- window.openScan=(placement,ms,black=false)=>{
+ let timing;
+ window.openScan=(placement,ms,black=false,startup=0)=>{
+  timing=ms>0?{ms,startup,opened:performance.now(),label:el('small'),seen:false}:null;
   load(placement,black);
-  if(ms>0&&game)host.append(el('small','Recognition · '+(ms/1000).toFixed(2)+' s'));
+  if(timing&&game){
+   timing.label.textContent='Startup '+startup+' ms · scan '+Math.max(0,ms-startup)+' ms';
+   host.append(timing.label);
+  }
  };
  function play(u){
   const move=game.moves({verbose:true}).find(m=>uci(m)===u);
@@ -132,6 +137,10 @@ export function scanner(host,engine,show){
    }
    line(engine,id,g,active,(text,first,cp)=>{
     pv.textContent=text;if(!first)return;
+    if(timing&&!timing.seen&&timing.label.isConnected){
+     timing.seen=true;
+     timing.label.textContent+=' · first move '+Math.round(performance.now()-timing.opened)+' ms after opening';
+    }
     root=first;marks.set(i,root);paint();
     if(id==='stockfish')evaluate(cp);
     else engine.stockfish(s,[root]).then(r=>evaluate(r.score)).catch(()=>{});

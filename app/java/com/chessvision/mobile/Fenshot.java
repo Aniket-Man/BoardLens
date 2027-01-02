@@ -21,15 +21,12 @@ final class Fenshot implements AutoCloseable {
             session=env.createSession(bytes,opt);
         }
     }
-    private static double gray(int p){
-        return .299*((p>>16)&255)+.587*((p>>8)&255)+.114*(p&255);
-    }
     private static double sample(SensorFrame f,double px,double py){
         px=Math.min(f.width-1.001,Math.max(0,px));py=Math.min(f.height-1.001,Math.max(0,py));
         int x=(int)px,y=(int)py;
         double dx=px-x,dy=py-y;
-        return ((1-dy)*((1-dx)*gray(f.pixel(x,y))+dx*gray(f.pixel(x+1,y)))+
-            dy*((1-dx)*gray(f.pixel(x,y+1))+dx*gray(f.pixel(x+1,y+1))))/255;
+        return ((1-dy)*((1-dx)*f.gray(x,y)+dx*f.gray(x+1,y))+
+            dy*((1-dx)*f.gray(x,y+1)+dx*f.gray(x+1,y+1)))/255;
     }
     ScanReader.Result read(SensorFrame f,Box area,double[] transform,Boolean override)throws OrtException{
         if(area==null||Math.abs(area.w()-area.h())>area.w()*.32)return null;

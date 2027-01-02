@@ -52,11 +52,15 @@ final class BoardFinder {
         return find(rgb,w,h,260);
     }
     Box find(int[] rgb,int w,int h,int resolution){
+        return locate((x,y)->light(rgb[y*w+x]),w,h,resolution);
+    }
+    interface Luminance {int sample(int x,int y);}
+    Box locate(Luminance image,int w,int h,int resolution){
         width=Math.min(resolution,w);height=h*width/w;
         double scale=w/(double)width;
         gray=new int[width*height];heat=new int[gray.length];score=0;fit=null;
         for(int y=0;y<height;y++)for(int x=0;x<width;x++)
-            gray[y*width+x]=light(rgb[(int)((y+.5)*scale)*w+(int)((x+.5)*scale)]);
+            gray[y*width+x]=image.sample((int)((x+.5)*scale),(int)((y+.5)*scale));
         ArrayList<Peak> points=new ArrayList<>();
         for(int y=4;y<height-4;y++)for(int x=4;x<width-4;x++){
             int at=y*width+x;
@@ -105,7 +109,7 @@ final class BoardFinder {
         double rx=4*(Math.abs(fit[2])+Math.abs(fit[4])),ry=4*(Math.abs(fit[3])+Math.abs(fit[5]));
         int l=(int)Math.round((fit[0]-rx+.5)*scale),t=(int)Math.round((fit[1]-ry+.5)*scale);
         int r=(int)Math.round((fit[0]+rx+.5)*scale),b=(int)Math.round((fit[1]+ry+.5)*scale);
-        if(l<-.08*w||r>w*1.08||t<-.08*h||b>h*1.08||r-l<150||b-t<110)return null;
+        if(l<-.08*w||r>w*1.08||t<-.08*h||b>h*1.08||r-l<Math.min(150,w*.14)||b-t<Math.min(110,w*.11))return null;
         l=Math.max(0,l);t=Math.max(0,t);
         return new Box(l,t,Math.min(w,r)-l,Math.min(h,b)-t);
     }

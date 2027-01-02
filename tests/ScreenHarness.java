@@ -31,6 +31,27 @@ public class ScreenHarness {
                 var result=net.read(frame,area,finder.projection(720,960),null);
                 System.out.println("screen "+black+" "+area+" "+result);
                 if(result==null||!expected.equals(result.fen())||result.black()!=black)throw new AssertionError("Wrong digital position");
+                net.reset();
+                ScreenPass fast=new ScreenPass();
+                byte[] yuv=new byte[720*960*3/2];
+                for(int i=0;i<pixels.length;i++)yuv[i]=(byte)(16+frame.gray(i%720,i/720)*219/255);
+                SensorFrame camera=new SensorFrame(yuv,720,960,0);
+                long[] search=new long[20],confirm=new long[20];
+                for(int i=0;i<24;i++){
+                    fast.reset();net.reset();
+                    long begin=System.nanoTime();
+                    var a=fast.read(camera,net,null,260);
+                    long mid=System.nanoTime();
+                    var b=fast.read(camera,net,null,260);
+                    long end=System.nanoTime();
+                    if(a==null||b==null||!fast.reused||!a.fen().equals(expected)||!b.fen().equals(expected)||
+                        a.black()!=black||b.black()!=black)throw new AssertionError("Fast path "+a+" / "+b);
+                    if(i>=4){search[i-4]=mid-begin;confirm[i-4]=end-mid;}
+                }
+                java.util.Arrays.sort(search);java.util.Arrays.sort(confirm);
+                System.out.printf("Screen median black=%s search=%.2f ms confirmation=%.2f ms%n",black,search[10]/1e6,confirm[10]/1e6);
+                if(fast.read(new SensorFrame(new byte[yuv.length],720,960,0),net,null,260)!=null||fast.reused)
+                    throw new AssertionError("Stale board after scene change");
             }
         }
     }

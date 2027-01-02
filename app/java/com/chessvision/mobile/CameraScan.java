@@ -18,11 +18,12 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
     private int applied=-1;
     private RectF metered;
     private String source="";
-    private final BoardFinder finder=new BoardFinder();
+    private final ScreenPass fast=new ScreenPass();
+    private final Thread physicalLoader=new Thread(this::preparePhysical,"PhysicalModels");
     private ChessCam chessCam;
-    private ScanReader reader;
+    private volatile ScanReader reader;
     private Fenshot screen;
-    private int[] pixels=new int[0];
+    private long firstImage,readTime;
     private boolean digital;
     private int attempt;
     private BoardFinder.Box gridArea;
@@ -31,7 +32,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
     private boolean lastBlack;
 
     private long firstFrame;
-    private PhotoLocator locator;
+    private volatile PhotoLocator locator;
     private boolean zoomed;
     private RadioGroup side;
     private Button resetZoom;
@@ -43,12 +44,12 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
             return bytes;
         }
     }
-    private void prepareModel(){
+    private void preparePhysical(){
         try{
             chessCam=new ChessCam(asset("chesscam"));
             reader=new ScanReader(chessCam);
         }catch(Exception|LinkageError e){android.util.Log.e("BoardLens","ChessCam initialization failed",e);}
-        try{screen=new Fenshot(asset("fenshot"));}catch(Exception|LinkageError e){android.util.Log.e("BoardLens","Fenshot initialization failed",e);}
+
         try{locator=new PhotoLocator(asset("grid"));}catch(Exception|LinkageError ignored){}
     }
     private TextureView preview;
@@ -114,7 +115,10 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
         resetZoom.setOnClickListener(v->{if(camera!=null)camera.target(null,1);revision++;hits=0;metered=null;resetZoom.setVisibility(View.GONE);});
         controls.addView(resetZoom);controls.addView(cancel);body.addView(controls);
         setContentView(body);
-        worker.execute(this::prepareModel);
+        worker.execute(()->{
+            try{screen=new Fenshot(asset("fenshot"));}catch(Exception|LinkageError e){android.util.Log.e("BoardLens","Fenshot initialization failed",e);}
+        });
+        physicalLoader.start();
         if(!allowed())requestPermissions(new String[]{android.Manifest.permission.CAMERA},17);
     }
     private TextView label(String s,int size){
@@ -130,6 +134,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
     protected void onPause(){active=false;stop();super.onPause();}
     protected void onDestroy(){
         worker.execute(()->{
+            try{physicalLoader.join();}catch(InterruptedException ex){Thread.currentThread().interrupt();}
             for(AutoCloseable resource:new AutoCloseable[]{chessCam,screen,locator}){
                 try{if(resource!=null)resource.close();}catch(Exception ignored){}
             }
@@ -156,9 +161,14 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
                 int stamp=revision,selected=choice,path=mode;
                 if(applied!=stamp){resetTracking();applied=stamp;}
                 try{
+                    long begin=android.os.SystemClock.elapsedRealtime();
                     Reading result=recognize(frame,selected,path);
                     runOnUiThread(()->{
-                        if(token==generation&&stamp==revision)show(result,frame.width);
+                        if(token==generation&&stamp==revision){
+                            if(firstImage==0)firstImage=begin;
+                            readTime=android.os.SystemClock.elapsedRealtime()-begin;
+                            show(result,frame.width);
+                        }
                     });
                 }catch(Exception e){
                     android.util.Log.e("Vision","Recognition failed",e);
@@ -167,7 +177,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
             }
         });
         try{
-            firstFrame=android.os.SystemClock.elapsedRealtime();
+            firstImage=readTime=0;firstFrame=android.os.SystemClock.elapsedRealtime();
             camera.open(preview,getWindowManager().getDefaultDisplay().getRotation()*90);
             resetZoom.setVisibility(View.GONE);
             status.setText("Looking for a board anywhere in view…");
@@ -180,7 +190,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
     private void resetTracking(){
         if(reader!=null){reader.reset();reader.rewindSearch();}
         if(screen!=null)screen.reset();
-        attempt=0;
+        fast.reset();attempt=0;
         digital=false;
     }
     private static Reading display(SensorFrame frame,ScanReader.Result r){
@@ -191,29 +201,26 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
     }
     private ScanReader.Result screenRead(SensorFrame frame,Boolean choice)throws Exception{
         if(screen==null)return null;
-        int w=Math.min(720,frame.width),h=w*frame.height/frame.width;
-        if(pixels.length<w*h)pixels=new int[w*h];
-        frame.crop(new BoardFinder.Box(0,0,frame.width,frame.height),pixels,w,h);
-        var grid=finder.find(pixels,w,h,attempt%2==0&&!digital?480:260);
-        if(grid==null)return null;
-        var area=new BoardFinder.Box(grid.x()*frame.width/w,grid.y()*frame.height/h,
-            grid.w()*frame.width/w,grid.h()*frame.height/h);
-        gridArea=area;
-        var warp=finder.projection(frame.width,frame.height);
-        var result=screen.read(frame,area,warp,choice);
-        if(result==null&&warp!=null)result=screen.read(frame,area,null,choice);
+        var result=fast.read(frame,screen,choice,attempt%2==0&&!digital?480:260);
+        gridArea=fast.area;
         return result;
     }
     private Reading recognize(SensorFrame frame,int selected,int mode)throws Exception{
         Boolean sideOverride=selected==AUTO?null:selected==BLACK;
         boolean physical=mode!=202&&reader!=null;
         boolean screens=mode!=203&&screen!=null;
+        if(!physical&&!screens&&physicalLoader.isAlive())return new Reading("",false,false,null,"Preparing physical scanner…");
         if(!physical&&!screens)return new Reading("",false,false,null,"Model unavailable · switch mode");
         attempt++;gridArea=null;
         boolean tried=screens&&(digital||!physical||!reader.tracking());
         if(tried){
             var result=screenRead(frame,sideOverride);
             if(result!=null){digital=true;return display(frame,result);}
+            // Give a visible, square screen grid a fresh second exposure before expensive physical inference.
+            if(mode==201&&gridArea!=null&&Math.abs(gridArea.w()-gridArea.h())<.16*gridArea.w()&&attempt%2==1){
+                digital=false;
+                return display(frame,new ScanReader.Result("",false,false,gridArea,"Checking screen grid…"));
+            }
             digital=false;
         }
         ScanReader.Result result=null;
@@ -284,9 +291,10 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
         hits=fen.equals(last)&&black==lastBlack&&path.equals(source)?hits+1:1;
         last=fen;lastBlack=black;source=path;
         if(hits>=(result.clear?2:3)){
-            stop();setResult(RESULT_OK,new Intent().putExtra("placement",fen).putExtra("black",black).putExtra("elapsed",elapsed));
+            long startup=firstImage-firstFrame;
+            stop();setResult(RESULT_OK,new Intent().putExtra("placement",fen).putExtra("black",black).putExtra("startup",startup).putExtra("elapsed",elapsed));
             finish();overridePendingTransition(0,0);return;
         }
-        status.setText(path+" · "+(black?"Black":"White")+" nearest · verifying");
+        status.setText(path+" · "+(black?"Black":"White")+" nearest · "+readTime+" ms");
     }
 }

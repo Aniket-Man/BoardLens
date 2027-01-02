@@ -39,6 +39,11 @@ final class SensorFrame {
     int luma(int x,int y){
         return test==null?data[offset(x,y)]&255:(test[y*width+x]>>8)&255;
     }
+    int gray(int x,int y){
+        if(test==null)return channel(298*((data[offset(x,y)]&255)-16)+128);
+        int p=test[y*width+x];
+        return (77*((p>>16)&255)+150*((p>>8)&255)+29*(p&255)+128)>>8;
+    }
     private static int channel(int v){return v<0?0:Math.min(255,v>>8);}
     int pixel(int x,int y){
         if(test!=null)return test[y*width+x];
