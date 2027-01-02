@@ -49,7 +49,10 @@ final class BoardFinder {
     private static int light(int p){return (3*((p>>16)&255)+6*((p>>8)&255)+(p&255))/10;}
 
     Box find(int[] rgb,int w,int h){
-        width=Math.min(260,w);height=h*width/w;
+        return find(rgb,w,h,260);
+    }
+    Box find(int[] rgb,int w,int h,int resolution){
+        width=Math.min(resolution,w);height=h*width/w;
         double scale=w/(double)width;
         gray=new int[width*height];heat=new int[gray.length];score=0;fit=null;
         for(int y=0;y<height;y++)for(int x=0;x<width;x++)

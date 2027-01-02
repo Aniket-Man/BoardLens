@@ -14,6 +14,20 @@ final class SensorFrame {
     SensorFrame(int[] rgb,int w,int h){
         test=rgb;data=null;width=stride=w;height=rows=h;rotation=0;
     }
+    // Collect padded planar and interleaved YUV_420_888 into a reusable NV21 buffer.
+    static void copyPlane(java.nio.ByteBuffer b,int w,int h,int c,int rowStride,int pixelStride,byte[] data,byte[] row){
+        int width=c==0?w:w/2,height=c==0?h:h/2;
+        int step=pixelStride,start=b.position();
+        for(int y=0;y<height;y++){
+            b.position(start+y*rowStride);
+            if(c==0&&step==1)b.get(data,y*w,w);
+            else{
+                b.get(row,0,(width-1)*step+1);
+                int offset=c==0?y*w:w*h+y*w+(2-c);
+                for(int x=0;x<width;x++)data[offset+x*(c==0?1:2)]=row[x*step];
+            }
+        }
+    }
     private int offset(int x,int y){
         switch(rotation){
             case 90:return (rows-1-x)*stride+y;

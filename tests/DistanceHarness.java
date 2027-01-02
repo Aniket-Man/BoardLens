@@ -6,6 +6,11 @@ public class DistanceHarness {
         if(SensorFrame.zoomLimit(.4f,.45f,.6f,.58f,1080)<1.5||
                 SensorFrame.zoomLimit(.01f,.04f,.18f,.21f,1080)>1)throw new AssertionError("Zoom clipped a board");
         byte[] yuv=new byte[]{16,50,100,(byte)235,(byte)128,(byte)128};
+        byte[] packed=new byte[12],scratch=new byte[8];
+        SensorFrame.copyPlane(java.nio.ByteBuffer.wrap(new byte[]{1,2,3,4,0,0,5,6,7,8}),4,2,0,6,1,packed,scratch);
+        SensorFrame.copyPlane(java.nio.ByteBuffer.wrap(new byte[]{0,10,0,12}).position(1),4,2,1,4,2,packed,scratch);
+        SensorFrame.copyPlane(java.nio.ByteBuffer.wrap(new byte[]{9,11}),4,2,2,2,1,packed,scratch);
+        if(!java.util.Arrays.equals(packed,new byte[]{1,2,3,4,5,6,7,8,9,10,11,12}))throw new AssertionError("Plane strides");
         SensorFrame rotated=new SensorFrame(yuv,2,2,90);
         if(rotated.luma(0,0)!=100||rotated.luma(1,0)!=16||rotated.luma(0,1)!=235||
            (rotated.pixel(0,1)&255)!=255)throw new AssertionError("Camera rotation");

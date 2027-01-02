@@ -194,7 +194,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
         int w=Math.min(720,frame.width),h=w*frame.height/frame.width;
         if(pixels.length<w*h)pixels=new int[w*h];
         frame.crop(new BoardFinder.Box(0,0,frame.width,frame.height),pixels,w,h);
-        var grid=finder.find(pixels,w,h);
+        var grid=finder.find(pixels,w,h,attempt%2==0&&!digital?480:260);
         if(grid==null)return null;
         var area=new BoardFinder.Box(grid.x()*frame.width/w,grid.y()*frame.height/h,
             grid.w()*frame.width/w,grid.h()*frame.height/h);
@@ -221,12 +221,15 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
             result=reader.read(frame,sideOverride,null);
             if(result!=null&&!result.fen().isEmpty())return display(frame,result);
         }
-        if(!tried&&screens&&result==null){
+        if(!tried&&screens&&(result==null||attempt%2==0)){
             var tiles=screenRead(frame,sideOverride);
             if(tiles!=null){digital=true;return display(frame,tiles);}
         }
         var b=gridArea;
-        if(b==null&&locator!=null&&result==null)b=locator.locate(frame,attempt%2==1?224:384);
+        if(b==null&&locator!=null&&result==null){
+            try{b=locator.locate(frame,attempt%2==1?224:384);}
+            catch(Exception e){android.util.Log.w("Vision","Grid fallback unavailable",e);}
+        }
         if(b!=null&&b.w()>70&&b.h()>60&&result==null){
             if(screens&&gridArea==null){
                 var tiles=screen.read(frame,b,null,sideOverride);

@@ -56,8 +56,9 @@ final class LiveFeed extends CameraDevice.StateCallback {
             SurfaceTexture texture=view.getSurfaceTexture();
             texture.setDefaultBufferSize(w,h);
             Matrix m=new Matrix();
-            if(rotation%180!=0)m.setScale(vh/(float)vw,vw/(float)vh,vw*.5f,vh*.5f);
-            m.postRotate(rotation,vw*.5f,vh*.5f);
+            // TextureView already compensates for sensor mounting. Only undo display rotation here.
+            if(angle%180!=0)m.setScale(vh/(float)vw,vw/(float)vh,vw*.5f,vh*.5f);
+            m.postRotate(-angle,vw*.5f,vh*.5f);
             view.setTransform(m);
             display=new Surface(texture);
             images=ImageReader.newInstance(w,h,ImageFormat.YUV_420_888,3);
@@ -81,17 +82,7 @@ final class LiveFeed extends CameraDevice.StateCallback {
                     for(int c=0;c<3;c++){
                         Image.Plane p=planes[c];
                         ByteBuffer b=p.getBuffer();
-                        int width=c==0?w:w/2,height=c==0?h:h/2;
-                        int step=p.getPixelStride(),start=b.position();
-                        for(int y=0;y<height;y++){
-                            b.position(start+y*p.getRowStride());
-                            if(c==0&&step==1)b.get(data,y*w,w);
-                            else{
-                                b.get(row,0,(width-1)*step+1);
-                                int offset=c==0?y*w:w*h+y*w+(2-c);
-                                for(int x=0;x<width;x++)data[offset+x*(c==0?1:2)]=row[x*step];
-                            }
-                        }
+                        SensorFrame.copyPlane(b,w,h,c,p.getRowStride(),p.getPixelStride(),data,row);
                     }
                 }
                 sink.frame(new SensorFrame(data,w,h,rotation));
