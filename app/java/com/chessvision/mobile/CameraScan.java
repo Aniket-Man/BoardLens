@@ -14,6 +14,29 @@ import java.util.concurrent.*;
 public final class CameraScan extends Activity implements TextureView.SurfaceTextureListener {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private LiveFeed camera;
+    private volatile boolean guided=true;
+    private final GuidedCapture capture=new GuidedCapture();
+    private Bitmap frozen;
+    private void releaseShot(){frozen=null;guide.invalidate();}
+    private void drawGuide(Canvas c,Paint p){
+        float s=Math.min(preview.getWidth(),preview.getHeight());
+        if(s<=0)return;
+        float cx=c.getWidth()/2f,cy=c.getHeight()/2f,d=s*GuidedCapture.FRACTION/2;
+        RectF box=new RectF(cx-d,cy-d,cx+d,cy+d);
+        if(frozen!=null){
+            c.drawColor(0xff101610);
+            c.drawBitmap(frozen,null,new RectF(cx-s/2,cy-s/2,cx+s/2,cy+s/2),null);
+        }
+        p.setStyle(Paint.Style.FILL);p.setColor(0x91000000);
+        c.save();c.clipOutRect(box);c.drawRect(0,0,c.getWidth(),c.getHeight(),p);c.restore();
+        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);p.setColor(0xccffffff);
+        c.drawRect(box,p);
+        p.setColor(frozen==null?0xffb3ed78:0xff42eed3);p.setStrokeWidth(9);
+        for(int i:new int[]{-1,1})for(int j:new int[]{-1,1}){
+            float x=cx+i*d,y=cy+j*d;
+            c.drawLine(x,y,x-i*d*.18f,y,p);c.drawLine(x,y,x,y-j*d*.18f,p);
+        }
+    }
     private volatile int choice=AUTO,mode=201,revision;
     private int applied=-1;
     private RectF metered;
@@ -68,7 +91,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
         body.setGravity(Gravity.CENTER);
         body.setBackgroundColor(Color.rgb(16,22,16));
         body.setFitsSystemWindows(true);
-        TextView title=label("Which side is nearest to you?",19);
+        TextView title=label("Nearest side",16);
         body.addView(title);
         side=new RadioGroup(this);side.setOrientation(LinearLayout.HORIZONTAL);
         String[] options={"Auto","White","Black"};
@@ -79,7 +102,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
         }
         side.check(AUTO);
         side.setOnCheckedChangeListener((group,id)->{
-            choice=id;revision++;
+            choice=id;revision++;releaseShot();
             hits=0;
         });
         body.addView(side);
@@ -90,7 +113,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
             b.setTextColor(Color.WHITE);modes.addView(b);
         }
         modes.check(201);
-        modes.setOnCheckedChangeListener((g,id)->{mode=id;revision++;hits=0;});
+        modes.setOnCheckedChangeListener((g,id)->{mode=id;revision++;hits=0;releaseShot();});
         body.addView(modes);
         frame=new FrameLayout(this);
         
@@ -101,6 +124,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
         guide=new View(this){
             protected void onDraw(Canvas c){
                 Paint p=new Paint();p.setColor(0xffa6de72);p.setStrokeWidth(6);p.setStyle(Paint.Style.STROKE);
+                if(guided){drawGuide(c,p);return;}
                 if(outline==null)return;
                 float left=(getWidth()-preview.getWidth())/2f,top=(getHeight()-preview.getHeight())/2f;
                 c.drawRoundRect(left+outline.left*preview.getWidth(),top+outline.top*preview.getHeight(),
@@ -113,6 +137,15 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
         Button cancel=new Button(this);cancel.setText("Cancel");cancel.setOnClickListener(v->finish());LinearLayout controls=new LinearLayout(this);
         resetZoom=new Button(this);resetZoom.setText("Reset zoom");resetZoom.setVisibility(View.GONE);
         resetZoom.setOnClickListener(v->{if(camera!=null)camera.target(null,1);revision++;hits=0;metered=null;resetZoom.setVisibility(View.GONE);});
+        Button toggle=new Button(this);toggle.setText("Free scan");
+        toggle.setOnClickListener(v->{
+            guided=!guided;revision++;hits=0;outline=null;metered=null;zoomed=false;
+            if(camera!=null)camera.target(null,1);
+            resetZoom.setVisibility(View.GONE);releaseShot();
+            toggle.setText(guided?"Free scan":"Guided scan");
+            status.setText(guided?"Fit the board inside the square":"Looking anywhere in view…");
+        });
+        controls.addView(toggle);
         controls.addView(resetZoom);controls.addView(cancel);body.addView(controls);
         setContentView(body);
         worker.execute(()->{
@@ -147,7 +180,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
     public void onSurfaceTextureUpdated(SurfaceTexture s){}
     private void stop(){
         generation++;hits=0;firstFrame=0;zoomed=false;
-        revision++;metered=null;outline=null;guide.invalidate();
+        revision++;metered=null;outline=null;releaseShot();
         if(camera!=null){camera.close();camera=null;}
     }
     private void start(){
@@ -162,6 +195,42 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
                 if(applied!=stamp){resetTracking();applied=stamp;}
                 try{
                     long begin=android.os.SystemClock.elapsedRealtime();
+                    if(guided){
+                        GuidedCapture.Shot shot=capture.capture(frame,begin,path==202?null:locator);
+                        if(shot==null){
+                            String hint=capture.hint;
+                            runOnUiThread(()->{
+                                if(token!=generation||stamp!=revision)return;
+                                if(firstImage==0)firstImage=begin;
+                                hits=0;releaseShot();status.setText(hint);
+                            });
+                            return;
+                        }
+                        int size=shot.image().width;
+                        Bitmap still=Bitmap.createBitmap(shot.rgb(),size,size,Bitmap.Config.ARGB_8888);
+                        runOnUiThread(()->{
+                            if(token!=generation||stamp!=revision)return;
+                            if(firstImage==0)firstImage=begin;
+                            frozen=still;guide.invalidate();status.setText("Captured · reading pieces…");
+                        });
+                        Boolean sideOverride=selected==AUTO?null:selected==BLACK;
+                        ScanReader.Result scan=path==203?null:shot.screen(screen,sideOverride);
+                        if(scan==null&&path!=202&&reader!=null){
+                            scan=reader.readCandidate(shot.image(),new BoardFinder.Box(0,0,size,size),sideOverride,null);
+                        }
+                        final ScanReader.Result found=scan;
+                        runOnUiThread(()->{
+                            if(token!=generation||stamp!=revision)return;
+                            if(found==null||found.fen().isEmpty()){
+                                hits=0;releaseShot();
+                                status.setText(found==null?"Align all four corners · check nearest side":found.source());
+                                return;
+                            }
+                            readTime=android.os.SystemClock.elapsedRealtime()-begin;
+                            show(new Reading(found.fen(),found.black(),found.strong(),null,found.source()),size);
+                        });
+                        return;
+                    }
                     Reading result=recognize(frame,selected,path);
                     runOnUiThread(()->{
                         if(token==generation&&stamp==revision){
@@ -180,9 +249,9 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
             firstImage=readTime=0;firstFrame=android.os.SystemClock.elapsedRealtime();
             camera.open(preview,getWindowManager().getDefaultDisplay().getRotation()*90);
             resetZoom.setVisibility(View.GONE);
-            status.setText("Looking for a board anywhere in view…");
+            status.setText(guided?"Fit the board inside the square":"Looking for a board anywhere in view…");
             preview.postDelayed(()->{
-                if(token==generation&&outline==null)status.setText("Show all corners · try Screen or Physical");
+                if(token==generation&&!guided&&outline==null)status.setText("Show all corners · try Screen or Physical");
             },3000);
         }catch(Exception ex){stop();status.setText("Rear camera unavailable · reopen scanner");}
     }
@@ -190,7 +259,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
     private void resetTracking(){
         if(reader!=null){reader.reset();reader.rewindSearch();}
         if(screen!=null)screen.reset();
-        fast.reset();attempt=0;
+        capture.reset();fast.reset();attempt=0;
         digital=false;
     }
     private static Reading display(SensorFrame frame,ScanReader.Result r){
@@ -290,7 +359,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
         boolean black=result.black;
         hits=fen.equals(last)&&black==lastBlack&&path.equals(source)?hits+1:1;
         last=fen;lastBlack=black;source=path;
-        if(hits>=(result.clear?2:3)){
+        if(hits>=(guided?(result.clear?1:2):(result.clear?2:3))){
             long startup=firstImage-firstFrame;
             stop();setResult(RESULT_OK,new Intent().putExtra("placement",fen).putExtra("black",black).putExtra("startup",startup).putExtra("elapsed",elapsed));
             finish();overridePendingTransition(0,0);return;
