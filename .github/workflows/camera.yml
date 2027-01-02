@@ -2,7 +2,7 @@ name: BoardLens Camera Analysis
 on:
   workflow_dispatch:
   push:
-    branches: [camera-analysis]
+    branches: [camera-analysis, vision-2]
 permissions:
   contents: read
 jobs:
@@ -81,7 +81,7 @@ jobs:
           curl -fLsS --retry 3 https://raw.githubusercontent.com/JSeytre/chessqueries/main/assets/example_input.jpg -o out/photo.jpg
           echo 'cc192eaae14febd3dc8286abd4748e4a93cbaa0b889e1050b8256e83ad18ca75  out/photo.jpg' | sha256sum -c -
           cp=out/human-test:out/ort-desktop.jar
-          javac -cp "$cp" -d out/human-test app/java/com/chessvision/mobile/{Fenshot,ScanReader}.java tests/{CameraReplay,ScreenHarness}.java
+          javac -cp "$cp" -d out/human-test app/java/com/chessvision/mobile/{Fenshot,ScanReader,VisionGrid}.java tests/{CameraReplay,ScreenHarness}.java
           java -cp "$cp" com.chessvision.mobile.ScreenHarness app/assets/chess-pieces.png app/assets/models/fenshot.onnx
           java -cp "$cp" com.chessvision.mobile.CameraReplay out/photo.jpg
       - name: Build ARM64 camera preview
@@ -94,22 +94,22 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
           if [ ! -d "$ANDROID_NDK_HOME" ]; then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.2.12479018'; fi
           which ninja || sudo apt-get install -y ninja-build
-          sed -i 's/package="in.board.review"/package="in.board.review.camerafusion"/;s/android:label="BoardLens"/android:label="BoardLens Scan"/;s/versionName="0.9.3"/versionName="0.20.0-camera-preview"/;s/versionCode="14"/versionCode="25"/' app/AndroidManifest.xml
+          sed -i 's/package="in.board.review"/package="in.board.review.visiontwo"/;s/android:label="BoardLens"/android:label="BoardLens Vision"/;s/versionName="0.9.3"/versionName="0.21.0-camera-preview"/;s/versionCode="14"/versionCode="26"/' app/AndroidManifest.xml
           RODENT_PREBUILT=1 bash build.sh
-          cp out/BoardLens-0.9.3.apk BoardLens-Camera-preview.apk
-          grep -q "name='in.board.review.camerafusion'" out/manifest.txt
-          unzip -p BoardLens-Camera-preview.apk assets/models/chessformer-v0-int8.onnx | cmp - app/assets/models/chessformer-v0-int8.onnx
-          unzip -p BoardLens-Camera-preview.apk lib/arm64-v8a/librodent.so | cmp - out/lib/arm64-v8a/librodent.so
-          for f in rodent/personalities/basic.ini rodent/personalities/dynamic.txt rodent/personalities/default.txt rodent/personalities/defender.txt licenses/Rodent-IV-GPL-3.0.txt licenses/Chessformer-Apache-2.0.txt models/camera.onnx models/grid.onnx models/chesscam.tflite models/fenshot.onnx scan.mjs scan-logic.mjs human-engines.mjs live.mjs encoding.mjs backends.mjs; do unzip -p BoardLens-Camera-preview.apk "assets/$f" | cmp - "app/assets/$f"; done
-          if unzip -Z1 BoardLens-Camera-preview.apk | grep -qi 'ahc-315m'; then echo 'AHC unexpectedly bundled'; exit 1; fi
-          unzip -p BoardLens-Camera-preview.apk lib/arm64-v8a/libtensorflowlite_jni.so | cmp - out/lib/arm64-v8a/libtensorflowlite_jni.so
-          sha256sum BoardLens-Camera-preview.apk > SHA256SUMS
+          cp out/BoardLens-0.9.3.apk BoardLens-Vision-0.21.0.apk
+          grep -q "name='in.board.review.visiontwo'" out/manifest.txt
+          unzip -p BoardLens-Vision-0.21.0.apk assets/models/chessformer-v0-int8.onnx | cmp - app/assets/models/chessformer-v0-int8.onnx
+          unzip -p BoardLens-Vision-0.21.0.apk lib/arm64-v8a/librodent.so | cmp - out/lib/arm64-v8a/librodent.so
+          for f in rodent/personalities/basic.ini rodent/personalities/dynamic.txt rodent/personalities/default.txt rodent/personalities/defender.txt licenses/Rodent-IV-GPL-3.0.txt licenses/Chessformer-Apache-2.0.txt models/camera.onnx models/grid.onnx models/chesscam.tflite models/fenshot.onnx scan.mjs scan-logic.mjs human-engines.mjs live.mjs encoding.mjs backends.mjs; do unzip -p BoardLens-Vision-0.21.0.apk "assets/$f" | cmp - "app/assets/$f"; done
+          if unzip -Z1 BoardLens-Vision-0.21.0.apk | grep -qi 'ahc-315m'; then echo 'AHC unexpectedly bundled'; exit 1; fi
+          unzip -p BoardLens-Vision-0.21.0.apk lib/arm64-v8a/libtensorflowlite_jni.so | cmp - out/lib/arm64-v8a/libtensorflowlite_jni.so
+          sha256sum BoardLens-Vision-0.21.0.apk > SHA256SUMS
       - name: Upload validated APK and corresponding sources
         uses: actions/upload-artifact@v4
         with:
-          name: BoardLens-Camera-preview
+          name: BoardLens-Vision-0.21.0
           path: |
-            BoardLens-Camera-preview.apk
+            BoardLens-Vision-0.21.0.apk
             SHA256SUMS
             out/signature.txt
             out/manifest.txt
