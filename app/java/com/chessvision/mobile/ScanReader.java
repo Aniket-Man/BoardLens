@@ -16,8 +16,11 @@ final class ScanReader {
     private Box saved;
     private int[] signature;
     private int age;
+    private final Fusion fusion=new Fusion();
+    boolean tracking(){return saved!=null&&age<5;}
+    
     ScanReader(Predictor net){this.net=net;}
-    void reset(){saved=null;signature=null;age=0;}
+    void reset(){saved=null;signature=null;age=0;fusion.reset();}
 
     // Average each source footprint, preserving small piece details and avoiding screen moire.
     static void resize(SensorFrame frame,Box b,ByteBuffer out){
@@ -43,6 +46,11 @@ final class ScanReader {
         out.flip();
     }
     static Box region(Raw raw,int w,int h){
+        VisionGrid fit=VisionGrid.fit(raw.centres);
+        if(fit!=null){
+            Box b=fit.crop(w,h);
+            if(b!=null)return b;
+        }
         float[] x=new float[64],y=new float[64],error=new float[64];
         for(int i=0;i<64;i++){
             x[i]=raw.centres[i][0];y[i]=raw.centres[i][1];error[i]=raw.centres[i][2];
@@ -105,24 +113,29 @@ final class ScanReader {
         resize(f,crop,input);
         Raw raw=net.predict(input);
         double direction=direction(raw);
-        if(!consistent(raw)||override==null&&!(Math.abs(direction)>.055)){
+        VisionGrid fit=VisionGrid.fit(raw.centres);
+        if(fit==null&&!consistent(raw)){
             reset();return new Result("",false,false,crop,"Checking board angle…");
         }
-        boolean black=override!=null?override:direction>0;
-        String fen=decode(raw.pieces,false);
-        boolean strong=!fen.isEmpty()&&!decode(raw.pieces,true).isEmpty();
-        if(!strong){
-            if(fen.isEmpty()||verifier==null){reset();return new Result("",black,false,crop,"Hold steady for more detail");}
-            int w=Math.min(crop.w(),800),h=Math.max(1,crop.h()*w/crop.w());
-            int[] pixels=new int[w*h];f.crop(crop,pixels,w,h);
-            try{
-                if(!fen.equals(verifier.read(pixels,w,h))){
-                    reset();return new Result("",black,false,crop,"Checking uncertain pieces…");
+        double slope=fit==null?0:fit.rankDirection();
+        // Both outputs are indexed in FEN order. A positive rank-eight delta means Black below.
+        if(override==null){
+            if(Math.abs(slope)>.18){
+                if(Math.abs(direction)>.055&&direction*slope<0){
+                    reset();return new Result("",false,false,crop,"Select the nearest color above");
                 }
-            }catch(Exception ex){reset();return new Result("",black,false,crop,"Could not verify pieces");}
+                direction=slope;
+            }else if(!(Math.abs(direction)>.055)){
+                reset();return new Result("",false,false,crop,"Select the nearest color above");
+            }
         }
-        if(saved==null){saved=crop;signature=f.signature(crop);}
-        age++;
-        return new Result(fen,black,strong,crop,strong?"ChessCam":"ChessCam + ChessQ");
+        boolean black=override!=null?override:direction>0;
+        if(!crop.equals(saved)){fusion.reset();age=0;}
+        saved=crop;signature=f.signature(crop);age++;
+        float[][] scores=fusion.add(raw.pieces,black,System.nanoTime()/1000000);
+        String fen=decode(scores,false);
+        if(fen.isEmpty())return new Result("",black,false,crop,Fusion.hint(scores));
+        boolean strong=!decode(scores,true).isEmpty();
+        return new Result(fen,black,strong,crop,strong?"Physical board":"Checking pieces");
     }
 }

@@ -3,7 +3,7 @@ package com.chessvision.mobile;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.*;
-import android.hardware.Camera;
+
 import android.os.Bundle;
 import android.view.*;
 import android.widget.*;
@@ -13,21 +13,25 @@ import java.util.concurrent.*;
 @SuppressWarnings("deprecation")
 public final class CameraScan extends Activity implements TextureView.SurfaceTextureListener {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
-    private Camera camera;
-    private CameraModel model;
+    private LiveFeed camera;
+    private volatile int choice=AUTO,mode=201,revision;
+    private int applied=-1;
+    private RectF metered;
+    private String source="";
     private final BoardFinder finder=new BoardFinder();
     private ChessCam chessCam;
     private ScanReader reader;
     private Fenshot screen;
     private int[] pixels=new int[0];
     private boolean digital;
+    private int attempt;
+    private BoardFinder.Box gridArea;
     private View guide;
     private RectF outline;
     private boolean lastBlack;
 
     private long firstFrame;
     private PhotoLocator locator;
-    private int sensorWidth,sensorHeight,rotation;
     private boolean zoomed;
     private RadioGroup side;
     private Button resetZoom;
@@ -46,7 +50,6 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
         }catch(Exception|LinkageError e){android.util.Log.e("BoardLens","ChessCam initialization failed",e);}
         try{screen=new Fenshot(asset("fenshot"));}catch(Exception|LinkageError e){android.util.Log.e("BoardLens","Fenshot initialization failed",e);}
         try{locator=new PhotoLocator(asset("grid"));}catch(Exception|LinkageError ignored){}
-        try{model=new CameraModel(asset("camera"));}catch(Exception|LinkageError ignored){}
     }
     private TextureView preview;
     private FrameLayout frame;
@@ -73,12 +76,21 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
             RadioButton b=new RadioButton(this);b.setId(identifiers[i]);b.setText(options[i]);
             b.setTextColor(Color.WHITE);side.addView(b);
         }
-        side.check(getPreferences(0).getInt("nearSide",AUTO));
+        side.check(AUTO);
         side.setOnCheckedChangeListener((group,id)->{
-            getPreferences(0).edit().putInt("nearSide",id).apply();
+            choice=id;revision++;
             hits=0;
         });
         body.addView(side);
+        RadioGroup modes=new RadioGroup(this);modes.setOrientation(LinearLayout.HORIZONTAL);
+        for(int i=0;i<3;i++){
+            RadioButton b=new RadioButton(this);b.setId(201+i);
+            b.setText(new String[]{"Auto","Screen","Physical"}[i]);
+            b.setTextColor(Color.WHITE);modes.addView(b);
+        }
+        modes.check(201);
+        modes.setOnCheckedChangeListener((g,id)->{mode=id;revision++;hits=0;});
+        body.addView(modes);
         frame=new FrameLayout(this);
         
         body.addView(frame,new LinearLayout.LayoutParams(-1,0,1));
@@ -99,7 +111,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
         body.addView(status);
         Button cancel=new Button(this);cancel.setText("Cancel");cancel.setOnClickListener(v->finish());LinearLayout controls=new LinearLayout(this);
         resetZoom=new Button(this);resetZoom.setText("Reset zoom");resetZoom.setVisibility(View.GONE);
-        resetZoom.setOnClickListener(v->{setZoom(0);resetZoom.setVisibility(View.GONE);});
+        resetZoom.setOnClickListener(v->{if(camera!=null)camera.target(null,1);revision++;hits=0;metered=null;resetZoom.setVisibility(View.GONE);});
         controls.addView(resetZoom);controls.addView(cancel);body.addView(controls);
         setContentView(body);
         worker.execute(this::prepareModel);
@@ -107,7 +119,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
     }
     private TextView label(String s,int size){
         TextView v=new TextView(this);v.setText(s);v.setTextColor(Color.WHITE);v.setGravity(Gravity.CENTER);
-        v.setTextSize(size);v.setPadding(24,25,24,25);return v;
+        v.setTextSize(size);v.setPadding(16,12,16,12);return v;
     }
     private boolean allowed(){return checkSelfPermission(android.Manifest.permission.CAMERA)==0;}
     public void onRequestPermissionsResult(int code,String[] names,int[] results){
@@ -118,7 +130,7 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
     protected void onPause(){active=false;stop();super.onPause();}
     protected void onDestroy(){
         worker.execute(()->{
-            for(AutoCloseable resource:new AutoCloseable[]{chessCam,screen,locator,model}){
+            for(AutoCloseable resource:new AutoCloseable[]{chessCam,screen,locator}){
                 try{if(resource!=null)resource.close();}catch(Exception ignored){}
             }
         });
@@ -130,47 +142,45 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
     public void onSurfaceTextureUpdated(SurfaceTexture s){}
     private void stop(){
         generation++;hits=0;firstFrame=0;zoomed=false;
-        if(camera!=null){camera.setOneShotPreviewCallback(null);camera.release();camera=null;}
+        revision++;metered=null;outline=null;guide.invalidate();
+        if(camera!=null){camera.close();camera=null;}
     }
     private void start(){
         if(!active||!allowed()||camera!=null||!preview.isAvailable())return;
-        try{
-            Camera.CameraInfo info=new Camera.CameraInfo();
-            int id=0;
-            for(;id<Camera.getNumberOfCameras();id++){
-                Camera.getCameraInfo(id,info);
-                if(info.facing==Camera.CameraInfo.CAMERA_FACING_BACK)break;
+        int token=++generation;
+        camera=new LiveFeed(worker,new LiveFeed.Listener(){
+            public void error(String message){
+                if(token==generation){stop();status.setText(message+" · reopen scanner");}
             }
-            camera=Camera.open(id);
-            Camera.Parameters params=camera.getParameters();
-            Camera.Size best=params.getSupportedPreviewSizes().stream()
-                .filter(s->s.width<=1920&&s.height<=1440)
-                .max(java.util.Comparator.comparingInt(s->s.width*s.height)).orElse(params.getPreviewSize());
-            params.setPreviewSize(best.width,best.height);
-            params.setPreviewFormat(ImageFormat.NV21);
-            var modes=params.getSupportedFocusModes();
-            if(modes.contains(Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE))
-                params.setFocusMode(Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE);
-            else if(modes.contains(Camera.Parameters.FOCUS_MODE_CONTINUOUS_VIDEO))
-                params.setFocusMode(Camera.Parameters.FOCUS_MODE_CONTINUOUS_VIDEO);
-            camera.setParameters(params);
-            sensorWidth=best.width;sensorHeight=best.height;
-            rotation=(info.orientation-getWindowManager().getDefaultDisplay().getRotation()*90+360)%360;
-            camera.setDisplayOrientation(rotation);
-            boolean portrait=rotation%180!=0;
-            int pw=portrait?best.height:best.width,ph=portrait?best.width:best.height;
-            float fit=Math.min(frame.getWidth()/(float)pw,frame.getHeight()/(float)ph);
-            preview.setLayoutParams(new FrameLayout.LayoutParams(Math.round(pw*fit),Math.round(ph*fit),Gravity.CENTER));
-            camera.setPreviewTexture(preview.getSurfaceTexture());camera.startPreview();
-            status.setText("Show the whole board · scanning on device");
+            public void frame(SensorFrame frame){
+                int stamp=revision,selected=choice,path=mode;
+                if(applied!=stamp){resetTracking();applied=stamp;}
+                try{
+                    Reading result=recognize(frame,selected,path);
+                    runOnUiThread(()->{
+                        if(token==generation&&stamp==revision)show(result,frame.width);
+                    });
+                }catch(Exception e){
+                    android.util.Log.e("Vision","Recognition failed",e);
+                    runOnUiThread(()->error("Recognition failed · "+e.getClass().getSimpleName()));
+                }
+            }
+        });
+        try{
+            firstFrame=android.os.SystemClock.elapsedRealtime();
+            camera.open(preview,getWindowManager().getDefaultDisplay().getRotation()*90);
             resetZoom.setVisibility(View.GONE);
-            worker.execute(this::resetTracking);
-            next();
-        }catch(Exception ex){stop();status.setText("Rear camera unavailable. Close other camera apps and retry.");}
+            status.setText("Looking for a board anywhere in view…");
+            preview.postDelayed(()->{
+                if(token==generation&&outline==null)status.setText("Show all corners · try Screen or Physical");
+            },3000);
+        }catch(Exception ex){stop();status.setText("Rear camera unavailable · reopen scanner");}
     }
     private record Reading(String fen, boolean black, boolean clear, RectF box, String hint){}
     private void resetTracking(){
         if(reader!=null)reader.reset();
+        if(screen!=null)screen.reset();
+        attempt=0;
         digital=false;
     }
     private static Reading display(SensorFrame frame,ScanReader.Result r){
@@ -188,112 +198,88 @@ public final class CameraScan extends Activity implements TextureView.SurfaceTex
         if(grid==null)return null;
         var area=new BoardFinder.Box(grid.x()*frame.width/w,grid.y()*frame.height/h,
             grid.w()*frame.width/w,grid.h()*frame.height/h);
+        gridArea=area;
         var warp=finder.projection(frame.width,frame.height);
         var result=screen.read(frame,area,warp,choice);
         if(result==null&&warp!=null)result=screen.read(frame,area,null,choice);
         return result;
     }
-    private Reading recognize(SensorFrame frame,int choice)throws Exception{
-        Boolean sideOverride=choice==AUTO?null:choice==BLACK;
-        if(reader==null&&screen==null)throw new IOException("Scanner models unavailable");
-        // Reuse the successful path on consecutive frames. Reacquire after a miss.
-        boolean triedScreen=digital;
-        ScanReader.Result result=null;
-        if(digital){
-            result=screenRead(frame,sideOverride);
-            if(result!=null)return display(frame,result);
+    private Reading recognize(SensorFrame frame,int selected,int mode)throws Exception{
+        Boolean sideOverride=selected==AUTO?null:selected==BLACK;
+        boolean physical=mode!=202&&reader!=null;
+        boolean screens=mode!=203&&screen!=null;
+        if(!physical&&!screens)return new Reading("",false,false,null,"Model unavailable · switch mode");
+        attempt++;gridArea=null;
+        boolean tried=screens&&(digital||!physical||!reader.tracking());
+        if(tried){
+            var result=screenRead(frame,sideOverride);
+            if(result!=null){digital=true;return display(frame,result);}
             digital=false;
         }
-        if(reader!=null){
-            result=reader.read(frame,sideOverride,model);
+        ScanReader.Result result=null;
+        if(physical&&reader.tracking()){
+            result=reader.read(frame,sideOverride,null);
             if(result!=null&&!result.fen().isEmpty())return display(frame,result);
         }
-        if(!triedScreen){
+        if(!tried&&screens&&result==null){
             var tiles=screenRead(frame,sideOverride);
             if(tiles!=null){digital=true;return display(frame,tiles);}
         }
-        // A distant board can be too small for reliable full-frame square queries.
-        if(result==null&&locator!=null){
-            var b=locator.locate(frame,224);
-            if(b!=null){
-                if(screen!=null&&Math.abs(b.w()-b.h())<.18*b.w()){
-                    var tiles=screen.read(frame,b,null,sideOverride);
-                    if(tiles!=null){digital=true;return display(frame,tiles);}
-                }
-                int dx=b.w()/10,dy=b.h()/6;
+        var b=gridArea;
+        if(b==null&&locator!=null&&result==null)b=locator.locate(frame,attempt%2==1?224:384);
+        if(b!=null&&b.w()>70&&b.h()>60&&result==null){
+            if(screens&&gridArea==null){
+                var tiles=screen.read(frame,b,null,sideOverride);
+                if(tiles!=null){digital=true;return display(frame,tiles);}
+            }
+            if(physical&&attempt%2==1){
+                int dx=b.w()/9,dy=b.h()/5;
                 int x=Math.max(0,b.x()-dx),y=Math.max(0,b.y()-dy);
                 var crop=new BoardFinder.Box(x,y,Math.min(frame.width,b.x()+b.w()+dx)-x,
                         Math.min(frame.height,b.y()+b.h()+dy)-y);
-                if(reader!=null&&b.w()>=160&&b.h()>=110)
-                    result=reader.readCandidate(frame,crop,sideOverride,model);
-                if(result==null)result=new ScanReader.Result("",false,false,b,"Board found · move closer for detail");
+                result=reader.readCandidate(frame,crop,sideOverride,null);
             }
         }
+        if(result==null&&physical)result=reader.read(frame,sideOverride,null);
         if(result!=null)return display(frame,result);
-        String hint=reader==null?"Physical scanner unavailable · screen mode only":"Searching for a board…";
-        return new Reading("",false,false,null,hint);
+        if(b!=null)return display(frame,new ScanReader.Result("",false,false,b,
+                selected==AUTO?"Board found · check focus or choose nearest color":"Board found · reduce glare"));
+        return new Reading("",false,false,null,"Looking for a board…");
     }
-    private boolean setZoom(int index){
-        if(camera==null)return false;
-        try{
-            Camera.Parameters p=camera.getParameters();
-            p.setZoom(index);camera.setParameters(p);hits=0;
-            worker.execute(this::resetTracking);
-            return true;
-        }catch(RuntimeException ignored){return false;}
-    }
-    private boolean enlarge(RectF box){
-        if(zoomed||box==null)return false;
-        try{
-            Camera.Parameters p=camera.getParameters();
-            if(!p.isZoomSupported())return false;
-            float limit=SensorFrame.zoomLimit(box.left,box.top,box.right,box.bottom,
-                rotation%180==0?sensorWidth:sensorHeight);
-            int index=0;
-            for(int i=1;i<=p.getMaxZoom();i++)if(p.getZoomRatios().get(i)<=limit*100)index=i;
-            if(index==0||p.getZoomRatios().get(index)<118)return false;
-            zoomed=true;
-            if(!setZoom(index))return false;
-            resetZoom.setVisibility(View.VISIBLE);status.setText("Zooming in on the board…");return true;
-        }catch(RuntimeException ignored){return false;}
-    }
-    // Request only one fresh frame at a time. No bitmap readback on the UI thread.
-    private void next(){
-        if(camera==null)return;
-        int token=generation;
-        camera.setOneShotPreviewCallback((bytes,source)->{
-            if(token!=generation||camera!=source)return;
-            if(bytes==null){preview.postDelayed(()->{if(generation==token)next();},80);return;}
-            if(firstFrame==0)firstFrame=android.os.SystemClock.elapsedRealtime();
-            int choice=side.getCheckedRadioButtonId();
-            SensorFrame input=new SensorFrame(bytes,sensorWidth,sensorHeight,rotation);
-            worker.execute(()->{
-                try{
-                    Reading result=recognize(input,choice);
-                    runOnUiThread(()->{
-                        if(token!=generation)return;
-                        if(choice!=side.getCheckedRadioButtonId()){next();return;}
-                        outline=result.box;guide.invalidate();
-                        if(hits==0&&result.fen.isEmpty()&&enlarge(outline)){
-                            preview.postDelayed(()->{if(token==generation)next();},110);return;
-                        }
-                        int selected=side.getCheckedRadioButtonId();
-                        boolean black=selected==AUTO?result.black:selected==BLACK;
-                        String fen=result.fen;
-                        hits=fen.isEmpty()?0:fen.equals(last)&&black==lastBlack?hits+1:1;
-                        last=fen;lastBlack=black;
-                        if(hits>=2&&(result.clear||outline==null||outline.width()>=.24f||hits>=3)){
-                            long elapsed=android.os.SystemClock.elapsedRealtime()-firstFrame;
-                            stop();setResult(RESULT_OK,new Intent().putExtra("placement",fen).putExtra("black",black).putExtra("elapsed",elapsed));
-                            finish();overridePendingTransition(0,0);return;
-                        }
-                        status.setText(hits==0?result.hint:"Checking position · "+result.hint);
-                        next();
-                    });
-                }catch(Exception|LinkageError e){
-                    runOnUiThread(()->{if(token==generation){stop();status.setText("Camera recognition unavailable. Reopen the scanner.");}});
+    private void show(Reading result,int width){
+        outline=result.box;guide.invalidate();
+        long elapsed=android.os.SystemClock.elapsedRealtime()-firstFrame;
+        if(outline!=null){
+            if(metered==null||Math.abs(metered.centerX()-outline.centerX())+
+                Math.abs(metered.centerY()-outline.centerY())>.14){
+                camera.target(outline,0);metered=outline;
+            }
+            if(!zoomed&&result.fen.isEmpty()&&elapsed>550){
+                float zoom=SensorFrame.zoomLimit(outline.left,outline.top,outline.right,outline.bottom,width);
+                if(zoom>=1.2f&&camera.target(null,zoom)){
+                    zoomed=true;revision++;hits=0;metered=null;resetZoom.setVisibility(View.VISIBLE);
+                    status.setText("Focusing on the board…");return;
                 }
-            });
-        });
+            }
+        }
+        String fen=result.fen;
+        String path=result.hint.equals("Fenshot")?"Screen":"Physical";
+        if(fen.isEmpty()){
+            hits=0;
+            String hint=result.hint;
+            if(elapsed>=3000&&outline==null&&hint.startsWith("Looking"))
+                hint="Show all corners · try Screen or Physical";
+            else if(elapsed>=3000&&hint.startsWith("Checking board"))hint="Reduce tilt or try Screen mode";
+            status.setText(hint+(outline==null?"":" · "+Math.round(outline.width()*width)+" px"));
+            return;
+        }
+        boolean black=result.black;
+        hits=fen.equals(last)&&black==lastBlack&&path.equals(source)?hits+1:1;
+        last=fen;lastBlack=black;source=path;
+        if(hits>=(result.clear?2:3)){
+            stop();setResult(RESULT_OK,new Intent().putExtra("placement",fen).putExtra("black",black).putExtra("elapsed",elapsed));
+            finish();overridePendingTransition(0,0);return;
+        }
+        status.setText(path+" · "+(black?"Black":"White")+" nearest · verifying");
     }
 }

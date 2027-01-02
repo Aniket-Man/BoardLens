@@ -23,7 +23,8 @@ jobs:
       - name: Check off-centre board detection at multiple distances
         run: |
           mkdir -p out/grid
-          javac -d out/grid app/java/com/chessvision/mobile/BoardFinder.java tests/BoardFinderHarness.java
+          javac -d out/grid app/java/com/chessvision/mobile/{BoardFinder,VisionGrid,Fusion}.java tests/{BoardFinderHarness,VisionHarness}.java
+          java -cp out/grid com.chessvision.mobile.VisionHarness
           java -cp out/grid com.chessvision.mobile.BoardFinderHarness
       - name: Test all JavaScript logic
         run: node --test tests/*.test.mjs
@@ -81,7 +82,7 @@ jobs:
           curl -fLsS --retry 3 https://raw.githubusercontent.com/JSeytre/chessqueries/main/assets/example_input.jpg -o out/photo.jpg
           echo 'cc192eaae14febd3dc8286abd4748e4a93cbaa0b889e1050b8256e83ad18ca75  out/photo.jpg' | sha256sum -c -
           cp=out/human-test:out/ort-desktop.jar
-          javac -cp "$cp" -d out/human-test app/java/com/chessvision/mobile/{Fenshot,ScanReader,VisionGrid}.java tests/{CameraReplay,ScreenHarness}.java
+          javac -cp "$cp" -d out/human-test app/java/com/chessvision/mobile/{Fenshot,ScanReader,VisionGrid,Fusion}.java tests/{CameraReplay,ScreenHarness}.java
           java -cp "$cp" com.chessvision.mobile.ScreenHarness app/assets/chess-pieces.png app/assets/models/fenshot.onnx
           java -cp "$cp" com.chessvision.mobile.CameraReplay out/photo.jpg
       - name: Build ARM64 camera preview

@@ -9,6 +9,10 @@ import com.chessvision.mobile.BoardFinder.Box;
 final class Fenshot implements AutoCloseable {
     private final OrtEnvironment env=OrtEnvironment.getEnvironment();
     private final OrtSession session;
+    private final Fusion fusion=new Fusion();
+    private Box previous;
+    private int[] signature;
+    void reset(){fusion.reset();previous=null;}
     private final float[] tiles=new float[64*1024];
     private static final String LABELS=".KQRBNPkqrbnp",CANONICAL=".PNBRQKpnbrqk";
     Fenshot(byte[] bytes)throws OrtException{
@@ -47,16 +51,22 @@ final class Fenshot implements AutoCloseable {
             for(int i=0;i<64;i++){
                 int best=0;
                 for(int j=1;j<13;j++)if(p[i][j]>p[i][best])best=j;
-                if(!(p[i][best]>=.70))return null;
+                if(!(p[i][best]>=.55))continue;
                 if(best!=0)balance+=(best<=6?1:-1)*(3.5-i/8)*((best==6||best==12)?2:1);
             }
-            if(override==null&&Math.abs(balance)<2)return null;
+            if(override==null&&Math.abs(balance)<5)return null;
             boolean black=override!=null?override:balance<0;
             float[][] ordered=new float[64][13];
             for(int i=0;i<64;i++){
                 int display=(7-i/8)*8+i%8;
-                for(int j=0;j<13;j++)ordered[black?63-display:display][CANONICAL.indexOf(LABELS.charAt(j))]=(float)Math.log(Math.max(1e-12,p[i][j]));
+                for(int j=0;j<13;j++)ordered[black?63-display:display][CANONICAL.indexOf(LABELS.charAt(j))]=p[i][j];
             }
+            int[] next=f.signature(area);
+            if(previous==null||Math.abs(previous.x()-area.x())+Math.abs(previous.y()-area.y())>area.w()/10
+                    ||Math.abs(previous.w()-area.w())>area.w()/10||!SensorFrame.steady(signature,next))fusion.reset();
+            signature=next;previous=area;
+            float[][] scores=fusion.add(ordered,black,System.nanoTime()/1000000);
+            for(int i=0;i<64;i++)for(int j=0;j<13;j++)ordered[i][j]=(float)Math.log(Math.max(1e-12,scores[i][j]));
             String fen=CameraModel.decode(ordered,.69,.87);
             if(fen.isEmpty())return null;
             return new ScanReader.Result(fen,black,!CameraModel.decode(ordered,.82,.92).isEmpty(),area,"Fenshot");

@@ -102,6 +102,12 @@ export function scanner(host,engine,show){
   };
   const promote=el('div');
   tools.append(undo,button('Fix pieces',correct),button('Reset',()=>load(original,initialBlack)),button('Rescan',launch));
+  if(atRoot&&roots.length===2){
+   const switchTurn=button('Change turn',()=>{
+    game=forSide(roots,game.turn()==='w');selected='';render();
+   });
+   turn.append(' ',switchTurn);
+  }
   host.append(caption,turn,wrap,promote);draw();
   const edit=el('details'),fen=el('textarea'),error=el('p');
   fen.value=game.fen();fen.style='width:100%;min-height:72px';
